@@ -1,12 +1,40 @@
 {
   "name": "backend",
-  "module": "index.ts",
-  "type": "module",
   "private": true,
-  "devDependencies": {
-    "@types/bun": "latest"
+  "type": "module",
+  "module": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
   },
-  "peerDependencies": {
-    "typescript": "^5"
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "db:migrate": "bun src/db/cli.ts migrate",
+    "db:rollback": "bun src/db/cli.ts rollback",
+    "db:seed": "bun src/db/cli.ts seed",
+    "db:reset": "bun src/db/cli.ts reset",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@elysiajs/openapi": "1.4.17",
+    "elysia": "1.4.32",
+    "jose": "^6.3.1",
+    "nodemailer": "^10.6.7",
+    "pg": "^8.23.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.8",
+    "umzug": "^3.8.3"
+  },
+  "devDependencies": {
+    "@elysiajs/eden": "1.4.9",
+    "@types/bun": "^1.4.5",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
   }
 }

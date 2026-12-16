@@ -1,0 +1,8 @@
+{
+  "name": "myhostel",
+  "private": true,
+  "workspaces": ["backend"],
+  "scripts": {
+    "dev:backend": "bun --filter backend dev"
+  }
+}

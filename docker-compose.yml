@@ -1,0 +1,28 @@
+# Local services for development. Start with: docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myhostel
+      POSTGRES_PASSWORD: myhostel
+      POSTGRES_DB: myhostel
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myhostel"]
+      interval: 5s
+      retries: 10
+
+  # Catches every email the API sends. Inbox at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  pgdata:
