@@ -3,7 +3,7 @@ import { Op, type Transaction, type WhereOptions } from "sequelize";
 import { sequelize } from "../../db/sequelize";
 import { audit, diff, notify } from "../../lib/audit";
 import { conflict, notFound } from "../../lib/errors";
-import { Email, IdParams, Ok, Uuid, dataOf, likePattern, listQuery, ok, pageOf, paginate, parseSort, searchQuery, errorResponses } from "../../lib/http";
+import { Email, IdParams, Ok, Uuid, dataOf, oneOf, likePattern, listQuery, ok, pageOf, paginate, parseSort, searchQuery, errorResponses } from "../../lib/http";
 import { emails, sendMail } from "../../lib/mailer";
 import { ADMIN, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
@@ -11,7 +11,7 @@ import { Membership, STAFF_ROLES, User, type Role, type StaffRole } from "../../
 import { MemberSchema, MembershipStatusSchema, toMember } from "./schemas";
 import { issueToken } from "./tokens.service";
 
-const StaffRoleSchema = t.UnionEnum(STAFF_ROLES);
+const StaffRoleSchema = oneOf(STAFF_ROLES);
 const roleLabel: Record<Role, string> = {
   student: "a student",
   property_manager: "a property manager",

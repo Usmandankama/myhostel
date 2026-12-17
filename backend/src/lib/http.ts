@@ -46,6 +46,14 @@ export const DateTime = t.String({ format: "date-time" });
 export const Email = t.String({ format: "email", maxLength: 254 });
 export const Password = t.String({ minLength: 8, maxLength: 128 });
 
+/**
+ * One of a fixed list of strings, such as a role or status. Use this, never `t.UnionEnum`:
+ * Elysia 1.4 fills an omitted `t.Optional(t.UnionEnum(...))` with the list's first value,
+ * in queries and bodies alike, so a filter or a partial update would silently get one.
+ */
+export const oneOf = <const T extends readonly [string, ...string[]]>(values: T) =>
+  t.Union(values.map((v) => t.Literal(v))) as unknown as TSchema & { static: T[number] };
+
 export const iso = (d: Date) => d.toISOString();
 export const isoOrNull = (d: Date | null | undefined) => (d ? d.toISOString() : null);
 

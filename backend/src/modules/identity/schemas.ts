@@ -1,5 +1,5 @@
 import { t, type Static } from "elysia";
-import { DateTime, Uuid, iso, isoOrNull } from "../../lib/http";
+import { DateTime, Uuid, iso, isoOrNull, oneOf } from "../../lib/http";
 import {
   GENDERS,
   MEMBERSHIP_STATUSES,
@@ -17,9 +17,9 @@ import {
 // Dates are ISO 8601 strings in UTC.
 
 const Nullable = <T extends Parameters<typeof t.Nullable>[0]>(s: T) => t.Nullable(s);
-export const RoleSchema = t.UnionEnum(ROLES);
-export const GenderSchema = t.UnionEnum(GENDERS);
-export const MembershipStatusSchema = t.UnionEnum(MEMBERSHIP_STATUSES);
+export const RoleSchema = oneOf(ROLES);
+export const GenderSchema = oneOf(GENDERS);
+export const MembershipStatusSchema = oneOf(MEMBERSHIP_STATUSES);
 
 // ---------- Users ----------
 
