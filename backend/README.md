@@ -40,6 +40,10 @@ Universiti Demo also has three properties: Kolej Kediaman Cempaka (owned, run by
 a male block), Residensi Taman Ilmu (leased, with a head lease to 2028-12-31) and Kolej Lama (inactive, hidden from
 students), with three room types and 22 rooms.
 
+It has two application windows: Semester 2 2026/27, open for 30 days from when you seed (tenancy 2027-03-01 to
+2027-07-31), and Semester 1 2027/28, a draft. `student@demo.test` has a submitted application in the open one.
+Verify the student (`POST /v1/students/:id/verify`) before approving it.
+
 ## Scripts
 
 | Command | What it does |
@@ -66,6 +70,7 @@ src/
 └── modules/
     ├── identity/     # milestone 1: auth, me, students, staff, notifications, announcements, audit log
     ├── properties/   # milestone 2: properties, blocks, room types, rooms, head leases, media
+    ├── bookings/     # milestone 3: application windows, applications, offers, bookings; rules.ts says who gets which room
     └── files/        # POST /v1/uploads, and /storage/* when files are kept on disk
 ```
 
@@ -82,6 +87,28 @@ src/
   a file sends the key, checked with `claimUpload()` from `src/lib/uploads.ts`; responses return short-lived `…Url` links
   made with `fileUrl()` from `src/lib/storage.ts`, never the bucket address.
 - Properties, blocks, room types and rooms are never deleted: give them a status instead.
+- A rule that blocks an action returns 409 with a code naming it, such as `ROOM_UNAVAILABLE` or `GENDER_MISMATCH`.
+  Each route's `/openapi` description lists the codes it can return.
+
+## How a student gets a room
+
+1. An admin creates an application window (a draft) and opens it. Students apply between `opensAt` and `closesAt`.
+2. A student drafts an application, ranks up to five property and room type choices, and submits it. One application
+   per window; withdrawing and applying again reopens the same one.
+3. Closing the window moves submitted applications to `under_review`. Admins approve (the student's enrolment must be
+   verified) or reject with a note, before or after closing.
+4. An admin offers one room to an approved application. `GET /v1/applications/:id/rooms` lists the rooms that can be
+   offered. The offer holds a bed for `offerExpiryHours`.
+5. The student accepts, creating a booking in `pending_payment` for the window's tenancy dates, or declines, and the
+   admin can offer another room.
+6. The booking becomes `confirmed` when paid (online payments arrive in milestone 4; until then, or for payments at the
+   office, an admin calls `POST /v1/bookings/:id/confirm`). Managers check the student in and out.
+
+A room holds as many students as its room type's capacity. Live bookings (`pending_payment`, `confirmed`,
+`checked_in`) and pending offers that haven't expired each take a bed when their dates overlap. A room can't be
+offered when it's in maintenance or blocked, its property is inactive, its block is for the other gender, or it's in
+a leased property whose head lease doesn't cover the whole tenancy. Checking in turns an `available` room `occupied`;
+the last check-out turns it back.
 
 ## What the Next.js server must send
 

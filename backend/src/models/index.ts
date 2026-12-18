@@ -1,11 +1,15 @@
 // Import models from here so their associations are always set up.
 import { Announcement } from "./announcement";
+import { Application } from "./application";
+import { ApplicationWindow } from "./application-window";
 import { AuditLog } from "./audit-log";
 import { Block } from "./block";
+import { Booking } from "./booking";
 import { HeadLease } from "./head-lease";
 import { Media } from "./media";
 import { Membership } from "./membership";
 import { Notification } from "./notification";
+import { Offer } from "./offer";
 import { Property } from "./property";
 import { Room } from "./room";
 import { RoomType } from "./room-type";
@@ -59,14 +63,38 @@ RoomType.belongsTo(University, { foreignKey: "universityId", as: "university" })
 Media.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Upload.belongsTo(University, { foreignKey: "universityId", as: "university" });
 
+// ---------- Applications and bookings ----------
+
+ApplicationWindow.belongsTo(University, { foreignKey: "universityId", as: "university" });
+ApplicationWindow.hasMany(Application, { foreignKey: "windowId", as: "applications" });
+Application.belongsTo(ApplicationWindow, { foreignKey: "windowId", as: "window" });
+Application.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Application.belongsTo(User, { foreignKey: "studentId", as: "student" });
+Application.belongsTo(User, { foreignKey: "reviewerId", as: "reviewer" });
+Application.hasMany(Offer, { foreignKey: "applicationId", as: "offers" });
+
+Offer.belongsTo(Application, { foreignKey: "applicationId", as: "application" });
+Offer.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Offer.belongsTo(Room, { foreignKey: "roomId", as: "room" });
+Offer.hasOne(Booking, { foreignKey: "offerId", as: "booking" });
+
+Booking.belongsTo(Offer, { foreignKey: "offerId", as: "offer" });
+Booking.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Booking.belongsTo(User, { foreignKey: "studentId", as: "student" });
+Booking.belongsTo(Room, { foreignKey: "roomId", as: "room" });
+
 export {
   Announcement,
+  Application,
+  ApplicationWindow,
   AuditLog,
   Block,
+  Booking,
   HeadLease,
   Media,
   Membership,
   Notification,
+  Offer,
   Property,
   Room,
   RoomType,
@@ -77,3 +105,4 @@ export {
   UserToken,
 };
 export * from "./enums";
+export type { Preference } from "./application";

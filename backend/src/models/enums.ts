@@ -47,3 +47,20 @@ export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 export const UPLOAD_PURPOSES = ["id_document", "media", "lease_document"] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
+
+// ---------- Applications and bookings (milestone 3) ----------
+
+export const WINDOW_STATUSES = ["draft", "open", "closed"] as const;
+export type WindowStatus = (typeof WINDOW_STATUSES)[number];
+
+export const APPLICATION_STATUSES = ["draft", "submitted", "under_review", "approved", "rejected", "withdrawn"] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export const OFFER_STATUSES = ["pending", "accepted", "declined", "expired"] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+
+export const BOOKING_STATUSES = ["pending_payment", "confirmed", "checked_in", "checked_out", "cancelled"] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+/** Bookings that hold a bed. */
+export const LIVE_BOOKING_STATUSES = ["pending_payment", "confirmed", "checked_in"] as const satisfies readonly BookingStatus[];

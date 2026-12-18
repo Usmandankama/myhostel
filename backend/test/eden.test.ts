@@ -53,3 +53,42 @@ test("typed client: properties, rooms and uploads", async () => {
   const method: "PUT" = ticket.data!.data.method;
   expect(method).toBe("PUT");
 });
+
+test("typed client: application windows, applications and bookings", async () => {
+  const anon = treaty(app);
+  const uni = await uniId("demo");
+  const signIn = async (email: string) => {
+    const { data } = await anon.auth.login.post({ email, password: PASSWORD });
+    return treaty(app, { headers: { authorization: `Bearer ${data!.data.accessToken}`, "x-university-id": uni } });
+  };
+  const admin = await signIn("admin@demo.test");
+  const student = await signIn("student@demo.test");
+
+  const windows = await student.v1["application-windows"].get({ query: {} });
+  const open = windows.data!.data.find((w) => w.name === "Semester 2 2026/27")!;
+  const accepting: boolean = open.acceptingApplications;
+  expect(accepting).toBe(true);
+
+  // The demo student's seeded application, in the review queue
+  const mine = await student.v1.applications.mine.get();
+  const application = mine.data!.data[0]!;
+  const status: "draft" | "submitted" | "under_review" | "approved" | "rejected" | "withdrawn" = application.status;
+  expect(status).toBe("submitted");
+  expect(application.preferences.map((p) => p.roomType.name)).toEqual(["Single en-suite", "Twin shared"]);
+
+  const queue = await admin.v1.applications.get({ query: { windowId: open.id } });
+  expect(queue.data!.data.map((a) => a.id)).toContain(application.id);
+
+  const options = await admin.v1.applications({ id: application.id }).rooms.get({ query: {} });
+  const freeBeds: number | undefined = options.data!.data[0]?.freeBeds;
+  expect(freeBeds).toBeGreaterThan(0);
+  // Block A is female-only, and A-101 is under maintenance
+  expect(options.data!.data[0]!.room.number).toBe("A-201");
+
+  const approve = await admin.v1.applications({ id: application.id }).approve.post({});
+  expect(approve.error?.status).toBe(409);
+  if (approve.error?.status === 409) expect(approve.error.value.error.code).toBe("STUDENT_NOT_VERIFIED");
+
+  const bookings = await admin.v1.bookings.get({ query: { status: "checked_in" } });
+  expect(bookings.data!.page.total).toBe(0);
+});
