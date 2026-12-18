@@ -21,3 +21,29 @@ export type TokenPurpose = (typeof TOKEN_PURPOSES)[number];
 
 export const GENDERS = ["male", "female"] as const;
 export type Gender = (typeof GENDERS)[number];
+
+// ---------- Properties and rooms (milestone 2) ----------
+
+export const PROPERTY_STATUSES = ["active", "inactive"] as const;
+export type PropertyStatus = (typeof PROPERTY_STATUSES)[number];
+
+export const OWNERSHIP_TYPES = ["owned", "leased"] as const;
+export type OwnershipType = (typeof OWNERSHIP_TYPES)[number];
+
+export const GENDER_RESTRICTIONS = ["male", "female", "mixed"] as const;
+export type GenderRestriction = (typeof GENDER_RESTRICTIONS)[number];
+
+export const BILLING_PERIODS = ["month", "semester", "session"] as const;
+export type BillingPeriod = (typeof BILLING_PERIODS)[number];
+
+export const ROOM_STATUSES = ["available", "occupied", "maintenance", "blocked"] as const;
+export type RoomStatus = (typeof ROOM_STATUSES)[number];
+
+export const MEDIA_OWNER_TYPES = ["property", "room_type", "room"] as const;
+export type MediaOwnerType = (typeof MEDIA_OWNER_TYPES)[number];
+
+export const MEDIA_KINDS = ["photo", "video", "panorama"] as const;
+export type MediaKind = (typeof MEDIA_KINDS)[number];
+
+export const UPLOAD_PURPOSES = ["id_document", "media", "lease_document"] as const;
+export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];

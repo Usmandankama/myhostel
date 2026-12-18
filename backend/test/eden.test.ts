@@ -28,3 +28,28 @@ test("typed client: sign in, read /v1/me and a list", async () => {
     expect(code).toBe("NOT_A_MEMBER");
   }
 });
+
+test("typed client: properties, rooms and uploads", async () => {
+  const anon = treaty(app);
+  const { data: login } = await anon.auth.login.post({ email: "admin@demo.test", password: PASSWORD });
+  const client = treaty(app, {
+    headers: { authorization: `Bearer ${login!.data.accessToken}`, "x-university-id": await uniId("demo") },
+  });
+
+  const properties = await client.v1.properties.get({ query: { sort: "name" } });
+  const first = properties.data!.data[0]!;
+  const ownership: "owned" | "leased" = first.ownershipType;
+  expect(["owned", "leased"]).toContain(ownership);
+
+  const detail = await client.v1.properties({ id: first.id }).get();
+  const priceFrom: number | undefined = detail.data!.data.roomTypes[0]?.priceFromSen;
+  expect(priceFrom === undefined || typeof priceFrom === "number").toBe(true);
+
+  const rooms = await client.v1.rooms.get({ query: { status: "available", pageSize: 1 } });
+  const priceSen: number = rooms.data!.data[0]!.priceSen;
+  expect(priceSen).toBeGreaterThan(0);
+
+  const ticket = await client.v1.uploads.post({ purpose: "media", fileName: "a.png", contentType: "image/png", sizeBytes: 1 });
+  const method: "PUT" = ticket.data!.data.method;
+  expect(method).toBe("PUT");
+});

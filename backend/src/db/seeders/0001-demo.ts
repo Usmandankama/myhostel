@@ -34,7 +34,7 @@ export const up: MigrationFn<QueryInterface> = async () => {
 
   await Membership.bulkCreate([
     { userId: admin!.id, universityId: demo.id, role: "uni_admin" },
-    // Property ids are filled in once properties exist (milestone 2)
+    // Given properties by the 0002 seed
     { userId: manager!.id, universityId: demo.id, role: "property_manager", propertyIds: [] },
     // The manager is an admin at a second university, to try the university switcher
     { userId: manager!.id, universityId: second.id, role: "uni_admin" },

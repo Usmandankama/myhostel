@@ -45,6 +45,16 @@ export const IdParams = t.Object({ id: Uuid });
 export const DateTime = t.String({ format: "date-time" });
 export const Email = t.String({ format: "email", maxLength: 254 });
 export const Password = t.String({ minLength: 8, maxLength: 128 });
+/** A calendar date with no time, `YYYY-MM-DD`. Check it with `isRealDate` too. */
+export const DateOnly = t.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}$", examples: ["2027-02-01"] });
+/** Whole sen, at most RM 1,000,000. */
+export const Sen = t.Integer({ minimum: 0, maximum: 100_000_000 });
+
+/** `2027-02-30` matches the pattern but isn't a date. */
+export function isRealDate(value: string) {
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(value);
+}
 
 /**
  * One of a fixed list of strings, such as a role or status. Use this, never `t.UnionEnum`:

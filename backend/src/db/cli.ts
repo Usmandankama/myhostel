@@ -1,11 +1,12 @@
 // bun src/db/cli.ts migrate | rollback | seed | reset
-import { migrator, seeder } from "./migrator";
+import { migrator, moveMisfiledSeeds, seeder } from "./migrator";
 import { sequelize } from "./sequelize";
 import { env } from "../config/env";
 
 const command = process.argv[2];
 
 try {
+  await moveMisfiledSeeds();
   switch (command) {
     case "migrate":
       await migrator.up();

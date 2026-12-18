@@ -8,6 +8,7 @@ import { emails, sendMail } from "../../lib/mailer";
 import { ADMIN, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
 import { Membership, STAFF_ROLES, User, type Role, type StaffRole } from "../../models";
+import { assertPropertiesExist } from "../properties/access";
 import { MemberSchema, MembershipStatusSchema, toMember } from "./schemas";
 import { issueToken } from "./tokens.service";
 
@@ -19,9 +20,13 @@ const roleLabel: Record<Role, string> = {
   platform_admin: "a platform administrator",
 };
 
-// Property ids are only checked for shape until properties exist (milestone 2).
-const propertyIdsFor = (role: StaffRole, ids: string[] | undefined) =>
-  role === "property_manager" ? [...new Set(ids ?? [])] : [];
+/** A property manager's properties, checked to exist in the university. Other roles have none. */
+async function propertyIdsFor(universityId: string, role: StaffRole, ids: string[] | undefined, transaction?: Transaction) {
+  if (role !== "property_manager") return [];
+  const unique = [...new Set(ids ?? [])];
+  await assertPropertiesExist(universityId, unique, "propertyIds", transaction);
+  return unique;
+}
 
 async function findStaff(universityId: string, userId: string, transaction?: Transaction) {
   return Membership.findOne({
@@ -78,9 +83,8 @@ export const memberRoutes = new Elysia({ prefix: "/members", tags: ["Staff"] })
     "",
     async ({ user, university, meta, body, set }) => {
       const email = body.email.trim().toLowerCase();
-      const propertyIds = propertyIdsFor(body.role, body.propertyIds);
-
       const result = await sequelize.transaction(async (transaction) => {
+        const propertyIds = await propertyIdsFor(university.id, body.role, body.propertyIds, transaction);
         let invitee = await User.findOne({ where: { email }, transaction });
         if (invitee) {
           const existing = await Membership.findOne({
@@ -166,7 +170,7 @@ export const memberRoutes = new Elysia({ prefix: "/members", tags: ["Staff"] })
         if (body.role !== undefined) changes.role = body.role;
         if (body.status !== undefined) changes.status = body.status;
         if (body.propertyIds !== undefined || body.role !== undefined) {
-          changes.propertyIds = propertyIdsFor(role, body.propertyIds ?? membership.propertyIds);
+          changes.propertyIds = await propertyIdsFor(university.id, role, body.propertyIds ?? membership.propertyIds, transaction);
         }
 
         const changed = diff(membership.get(), changes, ["role", "status", "propertyIds"]);

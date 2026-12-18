@@ -30,8 +30,8 @@ export async function audit(
   );
 }
 
-/** `{ field: [before, after] }` for each listed field that changed. */
-export function diff<T extends object>(before: T, after: Partial<T>, fields: (keyof T)[]) {
+/** `{ field: [before, after] }` for each listed field that changed; by default every field in `after`. */
+export function diff<T extends object>(before: T, after: Partial<T>, fields = Object.keys(after) as (keyof T)[]) {
   const changes: Record<string, [unknown, unknown]> = {};
   for (const field of fields) {
     if (!(field in after)) continue;

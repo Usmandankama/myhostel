@@ -1,7 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { sequelize } from "../src/db/sequelize";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { sentMail } from "../src/lib/mailer";
-import { Membership } from "../src/models";
+import { Membership, Property } from "../src/models";
 import { PASSWORD, call, login, tokenFromLastMail, uniId } from "./helpers";
 
 let demo: string;
@@ -17,8 +16,6 @@ beforeAll(async () => {
   manager = await login("manager@demo.test");
   student = await login("student@demo.test");
 });
-
-afterAll(() => sequelize.close());
 
 describe("basics", () => {
   test("health and API docs", async () => {
@@ -232,7 +229,7 @@ describe("staff", () => {
   const email = "new.manager@demo.test";
 
   test("invite someone new; they set a password from the email", async () => {
-    const propertyId = crypto.randomUUID();
+    const propertyId = (await Property.findOne({ where: { name: "Residensi Taman Ilmu" } }))!.id;
     const res = await call("POST", "/v1/members", {
       token: admin,
       uni: demo,
@@ -356,7 +353,7 @@ describe("announcements", () => {
     await call("POST", "/v1/announcements", {
       token: admin,
       uni: demo,
-      body: { title: "Block A only", body: "Lift maintenance.", propertyId: crypto.randomUUID() },
+      body: { title: "Block A only", body: "Lift maintenance.", propertyId: (await Property.findOne({ where: { name: "Residensi Taman Ilmu" } }))!.id },
     });
     const studentView = await call("GET", "/v1/announcements", { token: student, uni: demo });
     expect(studentView.body.data.some((a: any) => a.title === "Block A only")).toBe(false);

@@ -24,5 +24,34 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # S3-compatible file storage. Console at http://localhost:9001 (myhostel / myhostel-secret)
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: myhostel
+      MINIO_ROOT_PASSWORD: myhostel-secret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 10
+
+  # Creates the bucket once MinIO is up
+  minio-setup:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 myhostel myhostel-secret &&
+             mc mb --ignore-existing local/myhostel"
+
 volumes:
   pgdata:
+  miniodata:

@@ -9,7 +9,7 @@ You need Bun and Docker.
 
 ```bash
 bun install                 # at the repo root
-docker compose up -d        # at the repo root: PostgreSQL on 5432, Mailpit on 1025/8025
+docker compose up -d        # at the repo root: PostgreSQL on 5432, Mailpit on 1025/8025, MinIO on 9000/9001
 cd backend
 cp .env.example .env        # then set JWT_SECRET
 bun run db:migrate          # create the tables
@@ -19,7 +19,9 @@ bun run dev                 # API on http://localhost:4000
 
 - API docs, with every route's request and response: http://localhost:4000/openapi
 - Emails the API sends (verification, password reset, invites): http://localhost:8025
-- Without Docker, point `DATABASE_URL` at any PostgreSQL 13+ and leave `SMTP_URL` empty to print emails to the console.
+- Uploaded files: the MinIO console at http://localhost:9001 (`myhostel` / `myhostel-secret`)
+- Without Docker, point `DATABASE_URL` at any PostgreSQL 13+, leave `SMTP_URL` empty to print emails to the console,
+  and leave `S3_BUCKET` empty to keep uploads in `STORAGE_DIR` (served by the API at `/storage/*`; not allowed in production).
 
 ## Seeded sign-in accounts
 
@@ -34,6 +36,10 @@ Every password is `password123`.
 
 University slugs are `demo` and `kolej-contoh`.
 
+Universiti Demo also has three properties: Kolej Kediaman Cempaka (owned, run by `manager@demo.test`, a female and
+a male block), Residensi Taman Ilmu (leased, with a head lease to 2028-12-31) and Kolej Lama (inactive, hidden from
+students), with three room types and 22 rooms.
+
 ## Scripts
 
 | Command | What it does |
@@ -41,7 +47,7 @@ University slugs are `demo` and `kolej-contoh`.
 | `bun run dev` | Start the API and restart on changes |
 | `bun run start` | Start the API |
 | `bun run db:migrate` / `db:rollback` | Apply, or undo the last, migration |
-| `bun run db:seed` | Load the demo data (once) |
+| `bun run db:seed` | Load demo data not loaded yet (run it after pulling a new milestone) |
 | `bun run db:reset` | Drop everything, migrate and seed (not in production) |
 | `bun test` | Run the tests against `<database>_test`, rebuilt on every run |
 | `bun run typecheck` | Type-check the backend |
@@ -56,9 +62,11 @@ src/
 ├── db/               # Sequelize connection, migrations, seeders, CLI
 ├── models/           # Sequelize models and their associations
 ├── middleware/       # bearer token, X-University-Id and role checks; request ids
-├── lib/              # errors, response helpers, tokens, mail, audit log, rate limit
+├── lib/              # errors, response helpers, tokens, mail, audit log, rate limit, file storage and uploads
 └── modules/
-    └── identity/     # milestone 1: auth, me, students, staff, notifications, announcements, audit log
+    ├── identity/     # milestone 1: auth, me, students, staff, notifications, announcements, audit log
+    ├── properties/   # milestone 2: properties, blocks, room types, rooms, head leases, media
+    └── files/        # POST /v1/uploads, and /storage/* when files are kept on disk
 ```
 
 ## Conventions
@@ -70,6 +78,10 @@ src/
 - Record changes with `audit()` from `src/lib/audit.ts`, inside the same transaction.
 - Enum columns are `text` with a `CHECK` constraint; add a value with a new migration.
 - Money is whole sen in `…Sen` fields; timestamps are UTC ISO strings; dates without a time are `YYYY-MM-DD`.
+- Files: `POST /v1/uploads` issues a key and a signed URL; the browser `PUT`s the file there. A request that refers to
+  a file sends the key, checked with `claimUpload()` from `src/lib/uploads.ts`; responses return short-lived `…Url` links
+  made with `fileUrl()` from `src/lib/storage.ts`, never the bucket address.
+- Properties, blocks, room types and rooms are never deleted: give them a status instead.
 
 ## What the Next.js server must send
 

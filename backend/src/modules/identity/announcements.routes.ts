@@ -7,6 +7,7 @@ import { IdParams, Ok, Uuid, dataOf, listQuery, ok, pageOf, paginate, errorRespo
 import { STAFF, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
 import { Announcement, User, type Membership } from "../../models";
+import { assertPropertiesExist } from "../properties/access";
 import { AnnouncementSchema, toAnnouncement } from "./schemas";
 
 const withAuthor = [{ model: User, as: "author", attributes: ["id", "name"] }];
@@ -68,6 +69,7 @@ export const announcementRoutes = new Elysia({ prefix: "/announcements", tags: [
     async ({ user, university, membership, meta, body, set }) => {
       const propertyId = body.propertyId ?? null;
       assertCanWrite(membership, propertyId);
+      if (propertyId) await assertPropertiesExist(university.id, [propertyId], "propertyId");
       const announcement = await sequelize.transaction(async (transaction) => {
         const a = await Announcement.create(
           { universityId: university.id, propertyId, title: body.title.trim(), body: body.body.trim(), authorId: user.id },
