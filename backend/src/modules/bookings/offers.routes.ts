@@ -91,8 +91,8 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
           {
             type: "offer.created",
             title: "You've been offered a room",
-            body: `Accept it by ${offer.expiresAt.toISOString()} or it will be given to someone else.`,
-            link: "/offers",
+            body: `Accept it by ${offer.expiresAt.toLocaleString("en-GB", { timeZone: university.timezone, dateStyle: "medium", timeStyle: "short" })} or it will be given to someone else.`,
+            link: "/my-stay",
           },
           transaction,
         );

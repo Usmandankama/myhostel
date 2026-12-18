@@ -158,7 +158,7 @@ export const bookingRoutes = new Elysia({ prefix: "/bookings", tags: ["Bookings"
         await notify(
           booking.studentId,
           university.id,
-          { type: "booking.confirmed", title: "Your booking is confirmed", link: `/bookings/${booking.id}` },
+          { type: "booking.confirmed", title: "Your booking is confirmed", link: "/my-stay" },
           transaction,
         );
       });
@@ -201,7 +201,7 @@ export const bookingRoutes = new Elysia({ prefix: "/bookings", tags: ["Bookings"
         await notify(
           booking.studentId,
           university.id,
-          { type: "booking.cancelled", title: "Your booking was cancelled", body: reason, link: `/bookings/${booking.id}` },
+          { type: "booking.cancelled", title: "Your booking was cancelled", body: reason, link: "/my-stay" },
           transaction,
         );
       });

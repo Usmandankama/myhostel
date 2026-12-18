@@ -399,7 +399,7 @@ export const applicationRoutes = new Elysia({ prefix: "/applications", tags: ["A
             type: "application.approved",
             title: "Your housing application was approved",
             body: "The housing office will offer you a room soon.",
-            link: `/applications/${application.id}`,
+            link: "/apply",
           },
           transaction,
         );
@@ -443,7 +443,7 @@ export const applicationRoutes = new Elysia({ prefix: "/applications", tags: ["A
         await notify(
           application.studentId,
           university.id,
-          { type: "application.rejected", title: "Your housing application was not successful", body: note, link: `/applications/${application.id}` },
+          { type: "application.rejected", title: "Your housing application was not successful", body: note, link: "/apply" },
           transaction,
         );
       });
