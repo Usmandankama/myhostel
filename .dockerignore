@@ -1,0 +1,12 @@
+# Keep the build context small and free of secrets. Both images build from the repo root.
+.git
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+backend/.storage
+.github
+deploy
+docs

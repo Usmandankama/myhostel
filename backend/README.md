@@ -5,11 +5,13 @@ Only the Next.js server calls it. The frontend imports the `App` type for its Ed
 
 ## Run it locally
 
-You need Bun and Docker.
+To run the whole app without installing anything but Docker, see "Run everything in Docker" in the
+[root README](../README.md). To work on the API with live reload, you need Bun and Docker:
 
 ```bash
 bun install                 # at the repo root
-docker compose up -d        # at the repo root: PostgreSQL on 5432, Mailpit on 1025/8025, MinIO on 9000/9001
+docker compose up -d postgres mailpit   # at the repo root: PostgreSQL on 5442, Mailpit on 1025/8025
+docker compose --profile s3 up -d minio minio-setup   # MinIO on 9000/9001, or set S3_BUCKET= in .env
 cd backend
 cp .env.example .env        # then set JWT_SECRET
 bun run db:migrate          # create the tables

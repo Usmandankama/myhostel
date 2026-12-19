@@ -1,0 +1,43 @@
+# Deploys the shared dev server after every push to its branch, by running ./deploy.sh there over SSH.
+# Does nothing until the DEPLOY_* repository secrets are set; see DEPLOY.md.
+name: Deploy dev server
+
+on:
+  push:
+    branches: [usman]
+  workflow_dispatch:
+
+# One deploy at a time; a newer push waits for the running one instead of cancelling it mid-build
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+    steps:
+      - name: Skip (DEPLOY_HOST isn't set)
+        if: env.DEPLOY_HOST == ''
+        run: echo "Set the DEPLOY_* secrets to deploy on push. See DEPLOY.md."
+
+      - name: Deploy over SSH
+        if: env.DEPLOY_HOST != ''
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # A login shell, so bun, node and pm2 are on PATH as they are for you
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" "bash -lc 'cd \"$DEPLOY_PATH\" && ./deploy.sh'"

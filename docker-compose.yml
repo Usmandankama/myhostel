@@ -1,4 +1,17 @@
-# Local services for development. Start with: docker compose up -d
+# The whole app in Docker: database, email inbox, API and website.
+#
+#   docker compose up -d --build     # start everything (first build takes a few minutes)
+#   docker compose logs -f api web   # follow the app's output
+#   docker compose down              # stop (the database and uploads are kept)
+#
+# Website http://localhost:3000 · API http://localhost:4000 (docs at /openapi) · Emails http://localhost:8025
+#
+# Ports listen on 127.0.0.1 only. If one is taken (say, on a shared server), set it in a .env file next to
+# this one: WEB_PORT, API_PORT, PG_PORT, MAILPIT_SMTP_PORT, MAILPIT_WEB_PORT. On a server, also set
+# PUBLIC_URL to the site's address so file and email links point there; see DEPLOY.md.
+#
+# Uploaded files are kept in backend/.storage in this folder (git ignores it).
+
 services:
   postgres:
     image: postgres:17
@@ -8,7 +21,8 @@ services:
       POSTGRES_PASSWORD: myhostel
       POSTGRES_DB: myhostel
     ports:
-      - "5432:5432"
+      # 5442, not 5432: a Postgres installed on the machine usually has 5432
+      - "127.0.0.1:${PG_PORT:-5442}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -16,25 +30,77 @@ services:
       interval: 5s
       retries: 10
 
-  # Catches every email the API sends. Inbox at http://localhost:8025
+  # Catches every email the API sends
   mailpit:
     image: axllent/mailpit:latest
     restart: unless-stopped
+    environment:
+      # Serve the inbox under a path, e.g. /mailpit behind a reverse proxy
+      MP_WEBROOT: ${MAILPIT_WEBROOT:-/}
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025"
 
-  # S3-compatible file storage. Console at http://localhost:9001 (myhostel / myhostel-secret)
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://myhostel:myhostel@postgres:5432/myhostel
+      JWT_SECRET: ${JWT_SECRET:-dev-only-secret-not-for-real-use-0000}
+      SMTP_URL: smtp://mailpit:1025
+      # Where browsers open the website and the API's file links
+      WEB_URL: ${PUBLIC_URL:-http://localhost:${WEB_PORT:-3000}}
+      PUBLIC_API_URL: ${PUBLIC_URL:-http://localhost:${API_PORT:-4000}}
+      # Empty: keep uploads on disk, in backend/.storage
+      S3_BUCKET: ""
+      STORAGE_DIR: /app/backend/.storage
+    ports:
+      - "127.0.0.1:${API_PORT:-4000}:4000"
+    volumes:
+      - ./backend/.storage:/app/backend/.storage
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:4000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      start_period: 30s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_DOCS_URL: ${PUBLIC_URL:-http://localhost:${API_PORT:-4000}}/openapi
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      # The /bff proxy reaches the API inside Docker's network
+      API_URL: http://api:4000
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+  # S3-compatible file storage, for trying uploads the way production stores them. Not started by default:
+  # docker compose --profile s3 up -d. Console at http://localhost:9001 (myhostel / myhostel-secret)
   minio:
     image: minio/minio:latest
+    profiles: [s3]
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: myhostel
       MINIO_ROOT_PASSWORD: myhostel-secret
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     volumes:
       - miniodata:/data
     healthcheck:
@@ -45,6 +111,7 @@ services:
   # Creates the bucket once MinIO is up
   minio-setup:
     image: minio/mc:latest
+    profiles: [s3]
     depends_on:
       minio:
         condition: service_healthy

@@ -8,6 +8,9 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 import { SearchBar, searchQuery } from "@/components/search-bar";
 
+/** Set NEXT_PUBLIC_API_DOCS_URL when building for a server (it is baked in at build time). */
+const API_DOCS_URL = process.env.NEXT_PUBLIC_API_DOCS_URL ?? "http://localhost:4000/openapi";
+
 const STEPS = [
   ["Apply in the window", "Rank your residences and room types once. No payment to apply."],
   ["Get a room offer", "The housing office offers you a specific room. Accept within 48 hours."],
@@ -141,7 +144,7 @@ export default function Home() {
 
       <footer className="wrap row between small muted" style={{ padding: "64px 24px 48px" }}>
         <strong style={{ fontSize: 20, color: "var(--ink)" }}>Myhostel</strong>
-        <span>Local test frontend · API docs at <a href="http://localhost:4000/openapi">localhost:4000/openapi</a></span>
+        <span>Test frontend · <a href={API_DOCS_URL}>API docs</a></span>
       </footer>
     </main>
   );
