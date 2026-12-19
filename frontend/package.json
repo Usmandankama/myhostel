@@ -7,7 +7,7 @@
     "dev:all": "bun dev-all.ts",
     "seed:demo": "bun seed-demo.ts",
     "build": "next build",
-    "start": "next start -p 3000",
+    "start": "next start -p 3100",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
