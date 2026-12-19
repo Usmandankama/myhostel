@@ -1,8 +1,9 @@
 {
   "name": "myhostel",
   "private": true,
-  "workspaces": ["backend"],
+  "workspaces": ["backend", "frontend"],
   "scripts": {
-    "dev:backend": "bun --filter backend dev"
+    "dev:backend": "bun --filter backend dev",
+    "dev:frontend": "bun --filter frontend dev"
   }
 }
