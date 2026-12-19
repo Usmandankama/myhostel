@@ -1,0 +1,39 @@
+# Caddy site for the shared dev server. Replace hostel.example.com with the domain (its DNS must
+# point at this server; Caddy gets the HTTPS certificate by itself) and the password hash, then add
+# this block to /etc/caddy/Caddyfile (or the folder it imports) and reload:
+#
+#   caddy hash-password                          # type the team's password; paste the hash below
+#   caddy validate --config /etc/caddy/Caddyfile
+#   systemctl reload caddy
+#
+# Everything is on one domain: the frontend, plus the API's file links (/storage), its docs
+# (/openapi) and the Mailpit inbox (/mailpit). The rest of the API stays private: the frontend
+# reaches it on 127.0.0.1. Ports match ecosystem.config.cjs and DEPLOY.md.
+
+hostel.example.com {
+	# The demo accounts and their password are shown on the login page, so keep strangers out.
+	# Caddy before 2.8 spells this "basicauth".
+	basic_auth {
+		team PASTE_THE_HASH_FROM_caddy_hash-password_HERE
+	}
+
+	# Uploads and downloads of files kept on the server's disk (videos up to 200 MB)
+	handle /storage/* {
+		reverse_proxy 127.0.0.1:4100
+	}
+
+	# API docs
+	handle /openapi* {
+		reverse_proxy 127.0.0.1:4100
+	}
+
+	# Emails the API sends (Mailpit started with MAILPIT_WEBROOT=/mailpit)
+	handle /mailpit* {
+		reverse_proxy 127.0.0.1:8035
+	}
+
+	# The frontend, including /bff, its proxy to the API
+	handle {
+		reverse_proxy 127.0.0.1:3100
+	}
+}

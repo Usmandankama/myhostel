@@ -1,10 +1,11 @@
 import { treaty } from "@elysiajs/eden";
 import type { App } from "../../backend/src/index";
 
+/** Where code running on the Next.js server reaches this app; the port follows `PORT` (3000 locally). */
+const SELF_URL = process.env.SELF_URL ?? `http://localhost:${process.env.PORT ?? 3000}`;
+
 /** The typed API client. Calls go through /bff, which adds the token and university. */
-export const api = treaty<App>(
-  typeof window === "undefined" ? "http://localhost:3000/bff" : `${window.location.origin}/bff`,
-);
+export const api = treaty<App>(typeof window === "undefined" ? `${SELF_URL}/bff` : `${window.location.origin}/bff`);
 
 export interface ApiErrorBody {
   error: { code: string; message: string; fields: Record<string, string>; requestId: string };
