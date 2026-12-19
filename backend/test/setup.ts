@@ -1,9 +1,15 @@
 // Runs before the tests: points the API at a separate test database, then rebuilds it
 // from the migrations and demo seed. Set TEST_DATABASE_URL to choose the database;
 // by default it's DATABASE_URL with "_test" added to the database name.
+import { afterAll } from "bun:test";
+import { rm } from "node:fs/promises";
 import { Client } from "pg";
 
 process.env.NODE_ENV = "test";
+// Files go to a throwaway folder on disk, never to a real bucket
+process.env.S3_BUCKET = "";
+process.env.STORAGE_DIR = `${import.meta.dir}/../.storage/test`;
+process.env.PUBLIC_API_URL = "http://localhost";
 const base = process.env.DATABASE_URL;
 if (!base && !process.env.TEST_DATABASE_URL) throw new Error("Set DATABASE_URL or TEST_DATABASE_URL to run the tests.");
 
@@ -23,8 +29,12 @@ await admin.end();
 const { sequelize } = await import("../src/db/sequelize");
 const { migrator, seeder } = await import("../src/db/migrator");
 await sequelize.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+await rm(process.env.STORAGE_DIR, { recursive: true, force: true });
 const quiet = { info() {}, warn() {}, error: console.error, debug() {} };
 migrator.options.logger = quiet;
 seeder.options.logger = quiet;
 await migrator.up();
 await seeder.up();
+
+// Every test file shares this connection; close it once, after the last one
+afterAll(() => sequelize.close());

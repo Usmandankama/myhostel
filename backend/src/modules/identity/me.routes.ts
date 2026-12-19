@@ -1,9 +1,10 @@
 import { Elysia, t } from "elysia";
-import { UniqueConstraintError } from "sequelize";
+import { UniqueConstraintError, type Transaction } from "sequelize";
 import { sequelize } from "../../db/sequelize";
 import { audit, diff } from "../../lib/audit";
 import { badRequest } from "../../lib/errors";
 import { dataOf, errorResponses } from "../../lib/http";
+import { claimUpload } from "../../lib/uploads";
 import { STUDENT, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
 import { Membership, StudentProfile, University } from "../../models";
@@ -97,6 +98,9 @@ export const meRoutes = new Elysia({ tags: ["Me"] })
         idDocumentKey: body.idDocumentKey ?? null,
       };
 
+      const checkIdDocument = (key: string, transaction: Transaction) =>
+        claimUpload(key, { universityId: university.id, purpose: "id_document", userId: user.id, field: "idDocumentKey" }, transaction);
+
       try {
         const profile = await sequelize.transaction(async (transaction) => {
           const existing = await StudentProfile.findOne({
@@ -106,6 +110,7 @@ export const meRoutes = new Elysia({ tags: ["Me"] })
           });
 
           if (!existing) {
+            if (values.idDocumentKey) await checkIdDocument(values.idDocumentKey, transaction);
             const created = await StudentProfile.create(
               { userId: user.id, universityId: university.id, ...values },
               { transaction },
@@ -118,6 +123,9 @@ export const meRoutes = new Elysia({ tags: ["Me"] })
             return created;
           }
 
+          if (values.idDocumentKey && values.idDocumentKey !== existing.idDocumentKey) {
+            await checkIdDocument(values.idDocumentKey, transaction);
+          }
           const changes = diff(existing.get(), values, [
             "matricNumber",
             "programme",
@@ -159,7 +167,7 @@ export const meRoutes = new Elysia({ tags: ["Me"] })
         programme: t.String({ minLength: 2, maxLength: 150 }),
         gender: GenderSchema,
         emergencyContact: EmergencyContactSchema,
-        /** `key` from POST /v1/uploads (milestone 2). */
+        /** `key` from POST /v1/uploads with purpose `id_document`. Leaving it out or null removes the document. */
         idDocumentKey: t.Optional(t.Nullable(t.String({ maxLength: 300 }))),
       }),
       response: dataOf(StudentProfileSchema),

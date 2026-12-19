@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { sequelize } from "../src/db/sequelize";
+import { beforeAll, describe, expect, test } from "bun:test";
 import { sentMail } from "../src/lib/mailer";
+import { Membership, Property } from "../src/models";
 import { PASSWORD, call, login, tokenFromLastMail, uniId } from "./helpers";
 
 let demo: string;
@@ -16,8 +16,6 @@ beforeAll(async () => {
   manager = await login("manager@demo.test");
   student = await login("student@demo.test");
 });
-
-afterAll(() => sequelize.close());
 
 describe("basics", () => {
   test("health and API docs", async () => {
@@ -231,7 +229,7 @@ describe("staff", () => {
   const email = "new.manager@demo.test";
 
   test("invite someone new; they set a password from the email", async () => {
-    const propertyId = crypto.randomUUID();
+    const propertyId = (await Property.findOne({ where: { name: "Residensi Taman Ilmu" } }))!.id;
     const res = await call("POST", "/v1/members", {
       token: admin,
       uni: demo,
@@ -280,6 +278,52 @@ describe("staff", () => {
     const res = await call("GET", "/v1/members?pageSize=100", { token: admin, uni: demo });
     expect(res.body.data.every((m: any) => m.role !== "student")).toBe(true);
   });
+
+  // Elysia fills an omitted optional t.UnionEnum with its first value; these guard against that.
+  test("leaving out role and status filters lists every staff member", async () => {
+    const list = await call("GET", `/v1/members?q=${encodeURIComponent(email)}`, { token: admin, uni: demo });
+    const id = list.body.data[0].id;
+    await call("PATCH", `/v1/members/${id}`, { token: admin, uni: demo, body: { status: "revoked" } });
+
+    const all = await call("GET", "/v1/members?pageSize=100", { token: admin, uni: demo });
+    expect(all.body.data.map((m: any) => m.role)).toEqual(expect.arrayContaining(["uni_admin", "property_manager"]));
+    expect(all.body.data.find((m: any) => m.id === id)?.status).toBe("revoked");
+
+    await call("PATCH", `/v1/members/${id}`, { token: admin, uni: demo, body: { status: "active" } });
+  });
+
+  test("a partial update leaves role and status alone", async () => {
+    const list = await call("GET", `/v1/members?q=${encodeURIComponent(email)}`, { token: admin, uni: demo });
+    const id = list.body.data[0].id;
+    expect(list.body.data[0].role).toBe("uni_admin");
+
+    const props = await call("PATCH", `/v1/members/${id}`, { token: admin, uni: demo, body: { propertyIds: [] } });
+    expect(props.body.data).toMatchObject({ role: "uni_admin", status: "active" });
+
+    await call("PATCH", `/v1/members/${id}`, { token: admin, uni: demo, body: { status: "revoked" } });
+    const role = await call("PATCH", `/v1/members/${id}`, { token: admin, uni: demo, body: { role: "property_manager" } });
+    expect(role.body.data).toMatchObject({ role: "property_manager", status: "revoked" });
+
+    // Admins may edit their own properties, as long as role and status are left out
+    const adminId = (await call("GET", "/v1/me", { token: admin })).body.data.user.id;
+    const self = await call("PATCH", `/v1/members/${adminId}`, { token: admin, uni: demo, body: { propertyIds: [] } });
+    expect(self.status).toBe(200);
+
+    await call("PATCH", `/v1/members/${id}`, { token: admin, uni: demo, body: { status: "active", role: "uni_admin" } });
+  });
+
+  test("leaving out the status filter lists revoked students too", async () => {
+    const studentId = (await call("GET", "/v1/me", { token: student })).body.data.user.id;
+    await Membership.update({ status: "revoked" }, { where: { userId: studentId, universityId: demo } });
+    try {
+      const all = await call("GET", "/v1/students?pageSize=100", { token: admin, uni: demo });
+      expect(all.body.data.find((s: any) => s.id === studentId)?.status).toBe("revoked");
+      const active = await call("GET", "/v1/students?status=active&pageSize=100", { token: admin, uni: demo });
+      expect(active.body.data.some((s: any) => s.id === studentId)).toBe(false);
+    } finally {
+      await Membership.update({ status: "active" }, { where: { userId: studentId, universityId: demo } });
+    }
+  });
 });
 
 describe("announcements", () => {
@@ -309,7 +353,7 @@ describe("announcements", () => {
     await call("POST", "/v1/announcements", {
       token: admin,
       uni: demo,
-      body: { title: "Block A only", body: "Lift maintenance.", propertyId: crypto.randomUUID() },
+      body: { title: "Block A only", body: "Lift maintenance.", propertyId: (await Property.findOne({ where: { name: "Residensi Taman Ilmu" } }))!.id },
     });
     const studentView = await call("GET", "/v1/announcements", { token: student, uni: demo });
     expect(studentView.body.data.some((a: any) => a.title === "Block A only")).toBe(false);

@@ -2,6 +2,7 @@ import { DataTypes, Model, type CreationOptional, type InferAttributes, type Inf
 import { sequelize } from "../db/sequelize";
 import type { UserStatus } from "./enums";
 import type { Membership } from "./membership";
+import type { StudentProfile } from "./student-profile";
 
 export class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
   declare id: CreationOptional<string>;
@@ -19,6 +20,8 @@ export class User extends Model<InferAttributes<User>, InferCreationAttributes<U
   declare updatedAt: CreationOptional<Date>;
 
   declare memberships?: NonAttribute<Membership[]>;
+  /** Include it filtered to one university, so it holds zero or one profile. */
+  declare studentProfiles?: NonAttribute<StudentProfile[]>;
 }
 
 User.init(
