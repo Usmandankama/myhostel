@@ -4,7 +4,7 @@ name: Deploy dev server
 
 on:
   push:
-    branches: [usman]
+    branches: [main]
   workflow_dispatch:
 
 # One deploy at a time; a newer push waits for the running one instead of cancelling it mid-build
@@ -38,6 +38,6 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          # A login shell, so bun, node and pm2 are on PATH as they are for you
+          # A login shell, so docker and git are on PATH as they are for you
           ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" "bash -lc 'cd \"$DEPLOY_PATH\" && ./deploy.sh'"

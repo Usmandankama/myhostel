@@ -41,5 +41,5 @@ To work on the code with live reload instead, start only the database and inbox
 
 ## Shared dev server
 
-The team's dev server runs the `usman` branch on pm2, with uploads kept on its disk. Setup, deploys and
-day-to-day commands are in [DEPLOY.md](DEPLOY.md).
+The team's dev server runs the latest `main` in Docker at https://myhostel.175-145-235-188.sslip.io, with
+uploads kept on its disk. Updating it, day-to-day commands and setup are in [DEPLOY.md](DEPLOY.md).

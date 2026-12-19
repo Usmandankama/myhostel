@@ -1,23 +1,21 @@
-# Caddy site for the shared dev server. Replace hostel.example.com with the domain (its DNS must
-# point at this server; Caddy gets the HTTPS certificate by itself) and the password hash, then add
-# this block to /etc/caddy/Caddyfile (or the folder it imports) and reload:
+# Caddy site for the shared dev server. Add this block to the end of /etc/caddy/Caddyfile, then:
 #
-#   caddy hash-password                          # type the team's password; paste the hash below
-#   caddy validate --config /etc/caddy/Caddyfile
+#   caddy validate --config /etc/caddy/Caddyfile   # the same Caddy serves other projects: check first
 #   systemctl reload caddy
 #
-# Everything is on one domain: the frontend, plus the API's file links (/storage), its docs
-# (/openapi) and the Mailpit inbox (/mailpit). The rest of the API stays private: the frontend
-# reaches it on 127.0.0.1. Ports match ecosystem.config.cjs and DEPLOY.md.
+# The address uses sslip.io, which points any name containing the server's IP at that IP, so Caddy gets
+# the HTTPS certificate with no DNS setup. It must match PUBLIC_URL in /root/myhostel/.env.
+# Ports match that .env file (see DEPLOY.md).
 
-hostel.example.com {
-	# The demo accounts and their password are shown on the login page, so keep strangers out.
-	# Caddy before 2.8 spells this "basicauth".
-	basic_auth {
-		team PASTE_THE_HASH_FROM_caddy_hash-password_HERE
-	}
+myhostel.175-145-235-188.sslip.io {
+	# Before real data goes on the site, keep strangers out with a shared password: run
+	# `caddy hash-password`, then uncomment these lines and paste the hash. Caddy before 2.8
+	# spells it "basicauth".
+	# basic_auth {
+	# 	team PASTE_THE_HASH_HERE
+	# }
 
-	# Uploads and downloads of files kept on the server's disk (videos up to 200 MB)
+	# Uploads and downloads of files kept on the server's disk
 	handle /storage/* {
 		reverse_proxy 127.0.0.1:4100
 	}
@@ -27,12 +25,12 @@ hostel.example.com {
 		reverse_proxy 127.0.0.1:4100
 	}
 
-	# Emails the API sends (Mailpit started with MAILPIT_WEBROOT=/mailpit)
+	# Emails the API sends (Mailpit runs with MAILPIT_WEBROOT=/mailpit)
 	handle /mailpit* {
 		reverse_proxy 127.0.0.1:8035
 	}
 
-	# The frontend, including /bff, its proxy to the API
+	# The website, including /bff, its proxy to the API
 	handle {
 		reverse_proxy 127.0.0.1:3100
 	}
