@@ -13,8 +13,8 @@ export function Header() {
     <header className="site-header">
       <div className="wrap">
         <Link href="/" className="brand">
-          <Logo />
-          Myhostel
+          <Logo size={40} />
+          MyHostel
         </Link>
         <nav aria-label="Main" className="nav">
           <Link href="/search" aria-current={here("/search")}>Find a room</Link>

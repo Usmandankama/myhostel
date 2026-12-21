@@ -69,6 +69,7 @@ function ApplyForm() {
   }, [application?.id, application?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (s.loading) return <Loading />;
+  if (!s.user) return <Gate need="signin" text="Sign in or create a student account to apply. Browsing residences doesn't need an account." />;
   if (s.role !== "student") return <Gate need="student" />;
 
   const p = profile.data?.data;

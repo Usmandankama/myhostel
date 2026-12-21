@@ -24,6 +24,7 @@ export class Property extends Model<InferAttributes<Property>, InferCreationAttr
   declare updatedAt: CreationOptional<Date>;
 
   declare manager?: NonAttribute<User | null>;
+  declare university?: NonAttribute<University>;
   declare blocks?: NonAttribute<Block[]>;
 }
 

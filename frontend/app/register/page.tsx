@@ -4,10 +4,12 @@ import { AuthShell } from "@/components/auth-shell";
 import { Done, ErrorBox, Field } from "@/components/ui";
 import { api, call } from "@/lib/api";
 import { formValues } from "@/lib/format";
+import { useNextParam, withNext } from "@/lib/next-path";
 import { useAction } from "@/lib/use-api";
 
 export default function RegisterPage() {
   const act = useAction();
+  const next = useNextParam();
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -37,7 +39,7 @@ export default function RegisterPage() {
         <ErrorBox error={act.error} />
         <Done message={act.done} />
         <button className="btn primary" disabled={act.busy}>{act.busy ? "Creating…" : "Create account"}</button>
-        <p className="small">Already have one? <Link href="/login">Log in</Link></p>
+        <p className="small">Already have one? <Link href={withNext("/login", next)}>Log in</Link></p>
       </form>
     </AuthShell>
   );

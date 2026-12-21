@@ -5,6 +5,7 @@ import { useState } from "react";
 import { AuthShell } from "@/components/auth-shell";
 import { Done, ErrorBox, Field } from "@/components/ui";
 import { api, call } from "@/lib/api";
+import { safeNext, useNextParam, withNext } from "@/lib/next-path";
 import { useSession } from "@/lib/session";
 import { useAction } from "@/lib/use-api";
 
@@ -17,6 +18,7 @@ export default function LoginPage() {
   const resend = useAction();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const next = useNextParam();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,7 +26,7 @@ export default function LoginPage() {
       await call(api.auth.login.post({ email, password }));
       const me = await session.refresh();
       const role = me?.memberships[0]?.role;
-      router.push(role === "student" ? "/my-stay" : role ? "/staff" : "/");
+      router.push(safeNext(next) ?? (role === "student" ? "/my-stay" : role ? "/staff" : "/"));
     });
   }
 
@@ -55,7 +57,7 @@ export default function LoginPage() {
         <button className="btn primary" disabled={act.busy}>{act.busy ? "Signing in…" : "Log in"}</button>
         <div className="row between small">
           <Link href="/forgot-password">Forgot password?</Link>
-          <Link href="/register">Create a student account</Link>
+          <Link href={withNext("/register", next)}>Create a student account</Link>
         </div>
       </form>
       <div className="stack small" style={{ ["--gap" as string]: "8px", borderTop: "1px solid var(--line)", paddingTop: 16 }}>
