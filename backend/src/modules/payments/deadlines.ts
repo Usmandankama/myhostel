@@ -1,9 +1,9 @@
-import { QueryTypes } from "sequelize";
+import { Op, QueryTypes } from "sequelize";
 import { sequelize } from "../../db/sequelize";
 import { audit, notify } from "../../lib/audit";
 import { addDays, longDate, todayIn } from "../../lib/dates";
 import { emails, sendMail, type Mail } from "../../lib/mailer";
-import { University, User, type Booking, type Invoice } from "../../models";
+import { Invoice, University, User, type Booking } from "../../models";
 import { cancelBooking } from "../bookings/cancel";
 import { lockInvoice, rm } from "./service";
 
@@ -12,12 +12,14 @@ import { lockInvoice, rm } from "./service";
 //
 // - The reminder goes out two days before the due date, but not on the day the invoice was made.
 // - Cancelling always comes at least a day after a reminder, even if the API was down when one was due.
-// - A booking with part of its invoice paid is never cancelled here: the office decides.
+// - A booking with any money paid on it is never cancelled here: the office decides.
+//
+// This is about the deposit and fee only. Unpaid rent never cancels a booking; see rent.ts.
 
 const REMIND_DAYS_BEFORE = 2;
 
 function nextStep(booking: Booking, invoice: Invoice, timezone: string, now: Date): "remind" | "cancel" | null {
-  if (booking.status !== "pending_payment" || !["unpaid", "partially_paid"].includes(invoice.status)) return null;
+  if (invoice.kind !== "booking" || booking.status !== "pending_payment" || !["unpaid", "partially_paid"].includes(invoice.status)) return null;
   const today = todayIn(timezone, now);
   if (!invoice.remindedAt) {
     const madeOn = todayIn(timezone, invoice.createdAt);
@@ -34,6 +36,8 @@ async function handle(universityId: string, invoiceId: string, now: Date): Promi
     const university = (await University.findByPk(universityId, { transaction }))!;
     const step = nextStep(booking, invoice, university.timezone, now);
     if (!step) return null;
+    // Its deposit payment may have been voided after the student had paid some rent
+    if (step === "cancel" && (await Invoice.count({ where: { bookingId: booking.id, paidSen: { [Op.gt]: 0 } }, transaction }))) return null;
 
     const student = (await User.findByPk(booking.studentId, { transaction }))!;
     const ctx = { user: null, university, meta: { requestId: null, ip: null, userAgent: null } };
@@ -71,7 +75,7 @@ export async function runPaymentDeadlines(now = new Date()) {
        FROM invoices i
        JOIN bookings b ON b.id = i.booking_id
        JOIN universities u ON u.id = i.university_id
-      WHERE b.status = 'pending_payment' AND u.status = 'active'
+      WHERE i.kind = 'booking' AND b.status = 'pending_payment' AND u.status = 'active'
         AND (i.status = 'unpaid' OR (i.status = 'partially_paid' AND i.reminded_at IS NULL))
         AND i.due_on - :remindDays <= (CAST(:now AS timestamptz) AT TIME ZONE u.timezone)::date
       ORDER BY i.due_on, i.id`,

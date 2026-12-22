@@ -1,7 +1,8 @@
 import { Elysia, t } from "elysia";
 import { Op, type Includeable, type Order, type WhereOptions } from "sequelize";
 import { todayIn } from "../../lib/dates";
-import { badRequest, notFound } from "../../lib/errors";
+import { env } from "../../config/env";
+import { badRequest, conflict, notFound } from "../../lib/errors";
 import {
   DateOnly,
   IdParams,
@@ -11,6 +12,7 @@ import {
   isRealDate,
   likePattern,
   listQuery,
+  oneOf,
   pageOf,
   paginate,
   parseSort,
@@ -18,11 +20,11 @@ import {
 } from "../../lib/http";
 import { ADMIN, STAFF, STUDENT, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
-import { Booking, Invoice, Payment, Room, User } from "../../models";
+import { Booking, Invoice, Payment, Room, User, INVOICE_KINDS } from "../../models";
 import { studentInclude } from "../bookings/rules";
 import { InvoiceStatusSchema } from "../bookings/schemas";
 import { assertManages, canManage, roomInclude } from "../properties/access";
-import { InvoiceDetailSchema, InvoiceSchema, PaymentMethodSchema, toInvoice, toInvoiceDetail } from "./schemas";
+import { InvoiceDetailSchema, InvoiceSchema, OfficePaymentMethodSchema, toInvoice, toInvoiceDetail } from "./schemas";
 import { moveDueDate, recordPayment, voidPayment } from "./service";
 
 const invoiceInclude = (universityId: string): Includeable[] => [
@@ -82,6 +84,8 @@ export const invoiceRoutes = new Elysia({ prefix: "/invoices", tags: ["Payments"
       const and: WhereOptions[] = [{ universityId: university.id }];
       if (membership.role !== "uni_admin") and.push({ "$booking.room.block.property_id$": { [Op.in]: membership.propertyIds } });
       if (query.status) and.push({ status: query.status });
+      if (query.kind) and.push({ kind: query.kind });
+      if (query.bookingId) and.push({ bookingId: query.bookingId });
       if (query.overdue) {
         and.push({ status: { [Op.in]: ["unpaid", "partially_paid"] }, dueOn: { [Op.lt]: todayIn(university.timezone) } });
       }
@@ -119,6 +123,8 @@ export const invoiceRoutes = new Elysia({ prefix: "/invoices", tags: ["Payments"
         ...listQuery,
         ...searchQuery,
         status: t.Optional(InvoiceStatusSchema),
+        kind: t.Optional(oneOf(INVOICE_KINDS)),
+        bookingId: t.Optional(Uuid),
         overdue: t.Optional(t.BooleanString({ description: "Only invoices with money left to pay after their due date." })),
         propertyId: t.Optional(Uuid),
         studentId: t.Optional(Uuid),
@@ -168,7 +174,7 @@ export const invoiceRoutes = new Elysia({ prefix: "/invoices", tags: ["Payments"
       detail: {
         summary: "Move an invoice's due date",
         description:
-          "To give a student longer to pay, for example. From today up to the end of the tenancy. The student is told, and reminded again before the new date. " +
+          "To give a student longer to pay, for example. From today up to the end of the tenancy; rent can go 90 days past that. The student is told, and reminded again before the new date. " +
           "409 INVOICE_PAID or INVOICE_VOID.",
       },
     },
@@ -189,7 +195,7 @@ export const invoiceRoutes = new Elysia({ prefix: "/invoices", tags: ["Payments"
       params: IdParams,
       body: t.Object({
         amountSen: t.Integer({ minimum: 1, maximum: 200_000_000 }),
-        method: PaymentMethodSchema,
+        method: OfficePaymentMethodSchema,
         reference: t.Optional(t.Nullable(t.String({ maxLength: 100, description: "Receipt, transfer or cheque number." }))),
         paidOn: t.Optional(DateOnly),
       }),
@@ -198,7 +204,32 @@ export const invoiceRoutes = new Elysia({ prefix: "/invoices", tags: ["Payments"
         summary: "Record a payment taken at the office",
         description:
           "Part payments are fine; more than what's left is a 400 on `amountSen`. `paidOn` is the day the money was received, today by default. " +
-          "Paying the invoice in full confirms the booking. Returns the invoice. 409 INVOICE_PAID or INVOICE_VOID.",
+          "Paying the deposit and fee in full confirms the booking. Returns the invoice. 409 INVOICE_PAID or INVOICE_VOID.",
+      },
+    },
+  )
+
+  .post(
+    "/:id/test-payment",
+    async ({ user, university, meta, params, set }) => {
+      if (!env.testPayments) throw conflict("ONLINE_PAYMENT_OFF", "Online payment isn't available yet. Pay at the housing office.");
+      const invoice = await loadDetail(university.id, params.id);
+      if (invoice.booking!.studentId !== user.id) throw notFound("This invoice");
+      const reference = `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      await recordPayment({ user, university, meta }, params.id, { method: "test", reference });
+      set.status = 201;
+      return { data: toInvoiceDetail(await loadDetail(university.id, params.id)) };
+    },
+    {
+      member: STUDENT,
+      params: IdParams,
+      response: { 201: dataOf(InvoiceDetailSchema) },
+      detail: {
+        summary: "Pretend to pay an invoice online",
+        description:
+          "Stands in for a payment gateway until there is one: no money moves, it always succeeds, and it pays everything left on the student's own invoice, " +
+          "with method `test`. Otherwise the same as a payment at the office, so paying the deposit and fee confirms the booking. " +
+          "409 INVOICE_PAID, INVOICE_VOID, or ONLINE_PAYMENT_OFF in production.",
       },
     },
   );
@@ -222,7 +253,7 @@ export const paymentRoutes = new Elysia({ prefix: "/payments", tags: ["Payments"
       detail: {
         summary: "Void a payment recorded by mistake, or one that bounced",
         description:
-          "The payment stays on the invoice, marked void, and its amount is owed again. A `confirmed` booking goes back to `pending_payment`; " +
+          "The payment stays on the invoice, marked void, and its amount is owed again. A `confirmed` booking goes back to `pending_payment` if it was for the deposit and fee; " +
           "a student who has checked in stays checked in. The due date moves to at least three days from now. Returns the invoice. 409 PAYMENT_VOIDED.",
       },
     },

@@ -7,6 +7,8 @@ import { IdParams, Uuid, dataOf, errorResponses, likePattern, listQuery, pageOf,
 import { ADMIN, STAFF, STUDENT, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
 import { Block, Booking, Room, type BookingStatus, type Membership } from "../../models";
+import { todayIn } from "../../lib/dates";
+import { voidInvoices } from "../payments/service";
 import { assertManages, canManage } from "../properties/access";
 import { cancelBooking } from "./cancel";
 import { bookingInclude } from "./rules";
@@ -165,7 +167,7 @@ export const bookingRoutes = new Elysia({ prefix: "/bookings", tags: ["Bookings"
       detail: {
         summary: "Cancel a booking, with a reason",
         description:
-          "Before check-in only: 409 BOOKING_CHECKED_IN once the student has moved in (check them out instead), BOOKING_CLOSED if it's already over. The bed is free again at once. The invoice becomes `void`; its `paidSen` is what's left to refund.",
+          "Before check-in only: 409 BOOKING_CHECKED_IN once the student has moved in (check them out instead), BOOKING_CLOSED if it's already over. The bed is free again at once. Its invoices become `void`; their `paidSen` is what's left to refund.",
       },
     },
   )
@@ -206,7 +208,9 @@ export const bookingRoutes = new Elysia({ prefix: "/bookings", tags: ["Bookings"
         const { booking, room, propertyId } = await lock(university.id, params.id, transaction);
         assertManages(membership, propertyId);
         notIn(booking, ["checked_in"], "BOOKING_NOT_CHECKED_IN", `This booking ${why(booking)}, so there's nothing to check out.`);
-        await booking.update({ status: "checked_out", checkedOutAt: new Date() }, { transaction });
+        await booking.update({ status: "checked_out", checkedOutAt: new Date(), nextRentOn: null }, { transaction });
+        // Rent already billed for months after they leave isn't owed
+        await voidInvoices({ user, university, meta }, booking, transaction, todayIn(university.timezone));
         const changes: Record<string, unknown> = { status: ["checked_in", "checked_out"] };
         const stillLiving = await Booking.count({ where: { roomId: room.id, status: "checked_in" }, transaction });
         if (!stillLiving && room.status === "occupied") {
@@ -224,7 +228,7 @@ export const bookingRoutes = new Elysia({ prefix: "/bookings", tags: ["Bookings"
       detail: {
         summary: "Check a student out",
         description:
-          "Checked-in bookings only (409 BOOKING_NOT_CHECKED_IN). When nobody else is checked into the room, an `occupied` room becomes `available` again. Property managers only in their properties.",
+          "Checked-in bookings only (409 BOOKING_NOT_CHECKED_IN). When nobody else is checked into the room, an `occupied` room becomes `available` again. Rent stops: no more is billed, and invoices for months that haven't started become `void`. Rent already due stays owed. Property managers only in their properties.",
       },
     },
   );

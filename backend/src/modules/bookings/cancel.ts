@@ -1,13 +1,13 @@
 import type { Transaction } from "sequelize";
 import { audit, notify, type ActorContext } from "../../lib/audit";
 import type { Booking, University } from "../../models";
-import { voidInvoice } from "../payments/service";
+import { voidInvoices } from "../payments/service";
 
-/** Cancels a booking that hasn't been checked in, voids its invoice and tells the student. The caller holds the booking's lock. */
+/** Cancels a booking that hasn't been checked in, voids its invoices and tells the student. The caller holds the booking's lock. */
 export async function cancelBooking(ctx: ActorContext & { university: University }, booking: Booking, reason: string, transaction: Transaction) {
   const before = booking.status;
-  await booking.update({ status: "cancelled", cancelledAt: new Date(), cancelReason: reason }, { transaction });
-  await voidInvoice(ctx, booking, transaction);
+  await booking.update({ status: "cancelled", cancelledAt: new Date(), cancelReason: reason, nextRentOn: null }, { transaction });
+  await voidInvoices(ctx, booking, transaction);
   await audit(
     ctx,
     {

@@ -64,7 +64,7 @@ Verify the student (`POST /v1/students/:id/verify`) before approving it.
 src/
 ├── index.ts          # starts the server and the jobs; exports the App type for Eden
 ├── app.ts            # the Elysia app, error format, /openapi
-├── jobs.ts           # work that runs by itself every ten minutes: payment reminders and cancellations
+├── jobs.ts           # work that runs by itself every ten minutes: rent invoices, reminders and cancellations
 ├── config/env.ts     # environment variables
 ├── db/               # Sequelize connection, migrations, seeders, CLI
 ├── models/           # Sequelize models and their associations
@@ -74,7 +74,7 @@ src/
     ├── identity/     # milestone 1: auth, me, students, staff, notifications, announcements, audit log
     ├── properties/   # milestone 2: properties, blocks, room types, rooms, head leases, media
     ├── bookings/     # milestone 3: application windows, applications, offers, bookings; rules.ts says who gets which room
-    ├── payments/     # milestone 4: invoices and office payments; service.ts makes every change to money
+    ├── payments/     # milestone 4: invoices, office payments and rent (rent.ts); service.ts makes every change to money
     └── files/        # POST /v1/uploads, and /storage/* when files are kept on disk
 ```
 
@@ -120,10 +120,27 @@ paid by the end of the due date, the booking is cancelled and the bed is free ag
 cancelled automatically: `GET /v1/invoices?overdue=true` lists it for the office. `src/jobs.ts` runs this inside the API,
 when it starts and every ten minutes.
 
-There's no online payment yet.
+There's no payment gateway yet. Outside production, `POST /v1/invoices/:id/test-payment` lets a student pretend to pay
+online: it always succeeds, pays everything left with method `test`, and no money moves. In production it returns 409
+`ONLINE_PAYMENT_OFF`.
+
 Payments are never edited or deleted. `POST /v1/payments/:id/void` takes back a mistaken or bounced one, which puts a
-`confirmed` booking back to `pending_payment` with at least three days to pay. Cancelling a booking voids its invoice; its `paidSen` is then the money
+`confirmed` booking back to `pending_payment` with at least three days to pay. Cancelling a booking voids its invoices; their `paidSen` is then the money
 to refund, which the office does outside the app for now.
+
+## Rent
+
+- A booking keeps the room's price from when the student accepted (`rentSen`, `rentPeriod`), so later price changes don't touch it.
+- Once a booking is `confirmed`, each month of its tenancy gets an invoice (`kind: rent`) seven days before the month starts,
+  due on its first day. A part month is charged by the day. Rooms priced by semester or session get one invoice for the
+  whole price, due when the tenancy starts. Nobody gets less than seven days to pay.
+- The student is reminded two days before the due date, and told once when it's late. Late rent never cancels a booking
+  or adds a fee; `GET /v1/invoices?kind=rent&overdue=true` lists it.
+- Checking out stops rent and voids invoices for months that haven't started. Months already started stay owed.
+- `src/jobs.ts` runs `modules/payments/rent.ts` and catches up on anything missed while the API was down. Bookings from
+  before rent existed are billed from the month after the migration ran, never for the past.
+
+## Who fits in a room
 
 A room holds as many students as its room type's capacity. Live bookings (`pending_payment`, `confirmed`,
 `checked_in`) and pending offers that haven't expired each take a bed when their dates overlap. A room can't be

@@ -1,230 +1,285 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { Done, ErrorBox, Field, Gate, Loading, Pager, StatusBadge } from "@/components/ui";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useState } from "react";
+import { Bills, myInvoices } from "@/components/bills";
+import { Done, ErrorBox, Gate, Loading, StatusBadge } from "@/components/ui";
 import { api, call } from "@/lib/api";
-import { date, dateTime, formValues, perPeriod, rm } from "@/lib/format";
+import { date, dateTime, daysUntil, label, rm, timeLeft } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useAction, useApi } from "@/lib/use-api";
 
-export default function MyStayPage() {
-  const s = useSession();
-  const ready = !!s.current;
-  const isStudent = s.role === "student";
-  const [unreadOnly, setUnreadOnly] = useState(false);
-  const [page, setPage] = useState(1);
-  const notes = useApi(
-    () => (ready ? api.v1.notifications.get({ query: { page, pageSize: 10, unread: unreadOnly ? true : undefined } }) : null),
-    [ready, page, unreadOnly],
-  );
-  const news = useApi(() => (ready ? api.v1.announcements.get({ query: { pageSize: 10 } }) : null), [ready]);
-  const profile = useApi(() => (isStudent ? api.v1.me["student-profile"].get() : null), [isStudent]);
-  const uni = useApi(() => (ready ? api.v1.university.get() : null), [ready]);
-  const account = useAction();
-  const marking = useAction();
-  const answering = useAction();
-  const applications = useApi(() => (isStudent ? api.v1.applications.mine.get() : null), [isStudent]);
-  const offers = useApi(() => (isStudent ? api.v1.offers.mine.get({ query: {} }) : null), [isStudent]);
-  const bookings = useApi(() => (isStudent ? api.v1.bookings.mine.get() : null), [isStudent]);
+const STEPS = ["Applied", "Offer received", "Room booked", "Contract signed", "Paid & moved in"];
 
-  if (s.loading) return <main className="wrap page"><Loading /></main>;
-  if (!s.user) return <main className="wrap page"><Gate need="signin" /></main>;
+type Booking = NonNullable<Awaited<ReturnType<typeof api.v1.bookings.mine.get>>["data"]>["data"][number];
+type Room = Booking["room"];
+
+/** A room with its photo: one on offer, or the one the student has. */
+function RoomCard({ room, eyebrow, badge, dates, price, offer, children }: { room: Room; eyebrow: string; badge: ReactNode; dates: string; price: string; offer?: boolean; children: ReactNode }) {
+  const type = useApi(() => api.v1["room-types"]({ id: room.roomType.id }).get(), [room.roomType.id]);
+  const photo = type.data?.data.media.find((m) => m.kind === "photo");
+  return (
+    <article className="card room-card" data-offer={offer || undefined}>
+      <div className="room-photo">
+        {photo ? <img src={photo.url} alt={photo.caption || `${room.roomType.name} room`} /> : !type.loading && "No photo yet"}
+      </div>
+      <div className="room-body">
+        <div className="row between">
+          <span className="eyebrow">{eyebrow}</span>
+          {badge}
+        </div>
+        <h2>{room.property.name} · {room.block.name}, Room {room.number}</h2>
+        <div className="room-facts">
+          <span>{room.roomType.name}</span>
+          <span>{dates}</span>
+          <span><strong>{price}</strong>/{room.roomType.billingPeriod}</span>
+        </div>
+        {children}
+      </div>
+    </article>
+  );
+}
+
+function moveIn(b: Booking) {
+  if (b.status === "checked_in") return `Moved in ${date(b.checkedInAt)}.`;
+  const wait = daysUntil(b.startDate);
+  if (wait > 1) return `Move in from ${date(b.startDate)}, in ${wait} days.`;
+  return wait === 1 ? "Move in tomorrow." : "Ready to move in: check in at the housing office.";
+}
+
+function Notices({ from }: { from: string }) {
+  const [all, setAll] = useState(false);
+  const news = useApi(() => api.v1.announcements.get({ query: { pageSize: 10 } }), []);
+  const list = news.data?.data ?? [];
+  return (
+    <section id="notices" className="card notices">
+      <h2>Notices from {from}</h2>
+      <ErrorBox error={news.error} />
+      {news.loading && <p>Loading…</p>}
+      {news.data && !list.length && <p>No notices right now.</p>}
+      {(all ? list : list.slice(0, 3)).map((a) => (
+        <article key={a.id}>
+          <span>{date(a.createdAt)}</span>
+          <strong>{a.title}</strong>
+          <p>{a.body}</p>
+        </article>
+      ))}
+      {list.length > 3 && <button className="link-btn" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${list.length}`}</button>}
+    </section>
+  );
+}
+
+function StudentStay({ name, university }: { name: string; university: string }) {
+  const router = useRouter();
+  const profile = useApi(() => api.v1.me["student-profile"].get(), []);
+  const applications = useApi(() => api.v1.applications.mine.get(), []);
+  const offers = useApi(() => api.v1.offers.mine.get({ query: {} }), []);
+  const bookings = useApi(() => api.v1.bookings.mine.get(), []);
+  const invoices = useApi(myInvoices, []);
+  const answering = useAction();
 
   const p = profile.data?.data;
-  const apps = applications.data?.data ?? [];
+  const apps = (applications.data?.data ?? []).filter((a) => a.status !== "withdrawn");
   const offerList = offers.data?.data ?? [];
   const bookingList = bookings.data?.data ?? [];
-  const pendingOffers = offerList.filter((o) => o.status === "pending");
-  const journey = [
-    { label: "Account", done: true },
-    { label: "Email confirmed", done: s.user.emailVerified },
-    { label: "Student profile", done: !!p },
-    { label: "Verified by housing office", done: !!p?.verified },
-    { label: "Applied", done: apps.some((a) => !["draft", "withdrawn"].includes(a.status)) },
-    { label: "Room offered", done: offerList.length > 0 },
-    { label: "Booked", done: bookingList.some((b) => b.status !== "cancelled") },
-    { label: "Moved in", done: bookingList.some((b) => b.status === "checked_in" || b.status === "checked_out") },
-  ];
+  const loaded = !!(applications.data && offers.data && bookings.data);
 
-  /** Accepts or declines an offer, then reloads what it changes. */
+  const pending = offerList.filter((o) => o.status === "pending");
+  // The room they live in first, then ones they're about to
+  const live = ["checked_in", "confirmed", "pending_payment"].flatMap((status) => bookingList.filter((b) => b.status === status));
+  const past = bookingList.filter((b) => b.status === "checked_out" || b.status === "cancelled");
+  const missed = offerList.filter((o) => o.status === "declined" || o.status === "expired");
+  // An application whose stay is over is finished, though its status stays "approved"
+  const finished = new Set(offerList.filter((o) => past.some((b) => b.id === o.bookingId && b.status === "checked_out")).map((o) => o.applicationId));
+  const app = apps.find((a) => !finished.has(a.id));
+  const booking = live[0];
+
+  /** How many of STEPS are behind the student, and what to tell them now. */
+  function progress(): [step: number, message: string] {
+    if (pending.length) return [2, "Good news — the housing office has offered you a room."];
+    if (booking?.status === "checked_in") return [5, `You're living in room ${booking.room.number}, ${booking.room.property.name}.`];
+    if (booking?.status === "confirmed") return [3, "Your place is confirmed."];
+    if (booking) return [3, "Your room is booked. Pay your first bill to confirm it."];
+    if (app?.status === "approved") return [1, "You're approved. Your room offer will show up here."];
+    if (app?.status === "submitted" || app?.status === "under_review") return [1, "The housing office is looking at your application."];
+    if (app?.status === "rejected") return [1, "Your application wasn't approved. Contact the housing office to ask why."];
+    if (app?.status === "draft") return [0, "Your application is a draft. Submit it to be considered for a room."];
+    if (finished.size) return [5, "Your stay has ended. You can apply again for the next one."];
+    return [0, "Apply for a room to get started."];
+  }
+  const [step, message] = progress();
+
+  /** Accepting goes on to payment, if there's anything to pay. Otherwise reloads what the answer changes. */
   const answer = (id: string, accept: boolean) =>
     answering.run(async () => {
-      if (accept) await call(api.v1.offers({ id }).accept.post());
-      else await call(api.v1.offers({ id }).decline.post());
-      offers.reload();
-      bookings.reload();
-      applications.reload();
-      return accept ? "Offer accepted. See your booking below for anything left to pay." : "Offer declined.";
+      if (accept) {
+        const { data } = await call(api.v1.offers({ id }).accept.post());
+        if (data.invoice) return router.push(`/pay/${data.invoice.id}`);
+      } else await call(api.v1.offers({ id }).decline.post());
+      for (const list of [offers, bookings, applications, invoices]) list.reload();
+      return accept ? "Offer accepted. Your room is confirmed." : "Offer declined.";
     });
 
   return (
-    <main className="wrap page stack" style={{ ["--gap" as string]: "28px" }}>
+    <main className="wrap page stay">
       <div className="stack" style={{ ["--gap" as string]: "6px" }}>
-        <h1 style={{ fontSize: "clamp(30px, 5vw, 40px)", lineHeight: 1.15 }}>Hi {s.user.name.split(" ")[0]}</h1>
-        <p className="muted">
-          {uni.data?.data.name ?? s.current?.name} · {s.role?.replace(/_/g, " ")} · timezone {uni.data?.data.timezone ?? s.current?.timezone}
-        </p>
+        <h1>Hi {name}</h1>
+        <p className="muted">{loaded ? message : "\u00a0"}</p>
       </div>
 
-      {isStudent && (
-        <ol className="row" aria-label="Your progress" style={{ listStyle: "none", padding: 0, margin: 0, ["--gap" as string]: "8px" }}>
-          {journey.map((j) => (
-            <li key={j.label} className={`badge ${j.done ? "ok" : ""}`} style={{ padding: "8px 14px", fontSize: 13 }}>
-              {j.done ? "✓ " : ""}{j.label}
-            </li>
-          ))}
-        </ol>
-      )}
-      {isStudent && !p && !profile.loading && (
+      <ol className="progress" aria-label="Your progress">
+        {STEPS.map((s, i) => (
+          <li key={s} data-done={(loaded && i < step) || undefined} aria-current={loaded && i === step - 1 ? "step" : undefined}>
+            {s}{loaded && i < step && <span className="sr-only"> (done)</span>}
+          </li>
+        ))}
+      </ol>
+
+      {profile.data && !p && (
         <div className="alert info">Your student profile is empty. <Link href="/apply">Fill it in</Link> so the housing office can verify you.</div>
       )}
 
-      <div className="split" style={{ ["--aside" as string]: "380px", ["--split-gap" as string]: "32px" }}>
+      <div className="split" style={{ ["--aside" as string]: "320px", ["--split-gap" as string]: "24px" }}>
         <div className="stack" style={{ ["--gap" as string]: "24px" }}>
-          {isStudent && (
-            <section className="card stack">
-              <div className="row between">
-                <h2 style={{ fontSize: 22 }}>Your housing</h2>
-                <Link className="btn sm" href="/apply">{apps.length ? "View application" : "Apply"}</Link>
+          <ErrorBox error={applications.error ?? offers.error ?? bookings.error ?? answering.error} />
+          <Done message={answering.done} />
+
+          {pending.map((o) => {
+            const { depositSen, reservationFeeSen, paymentDueDays } = o.window;
+            const fees = [reservationFeeSen && `${rm(reservationFeeSen)} reservation fee`, depositSen && `${rm(depositSen)} refundable deposit`].filter(Boolean).join(" and ");
+            return (
+              <RoomCard
+                key={o.id}
+                offer
+                room={o.room}
+                eyebrow="You have a room offer"
+                badge={<span className="badge accent" title={`Answer by ${dateTime(o.expiresAt)}`}>Expires in {timeLeft(o.expiresAt)}</span>}
+                dates={`${date(o.window.tenancyStart)} – ${date(o.window.tenancyEnd)}`}
+                price={rm(o.room.priceSen)}
+              >
+                <p className="muted">
+                  Accepting books the room.
+                  {fees && ` You'll then have ${paymentDueDays} ${paymentDueDays === 1 ? "day" : "days"} to pay the ${fees}.`}
+                </p>
+                <div className="row" style={{ ["--gap" as string]: "10px" }}>
+                  <button className="btn primary" disabled={answering.busy} onClick={() => answer(o.id, true)}>Accept offer</button>
+                  <button className="btn" disabled={answering.busy} onClick={() => { if (confirm("Decline this room? The housing office may offer you another one.")) answer(o.id, false); }}>Decline</button>
+                </div>
+              </RoomCard>
+            );
+          })}
+
+          {live.map((b) => (
+            <RoomCard
+              key={b.id}
+              room={b.room}
+              eyebrow={b.status === "checked_in" ? "Your room" : "Your booking"}
+              badge={<StatusBadge value={b.status} />}
+              dates={`${date(b.startDate)} – ${date(b.endDate)}`}
+              price={rm(b.rentSen)}
+            >
+              {b.status === "pending_payment" && b.invoice ? (
+                <p className="muted">
+                  Pay <strong>{rm(b.invoice.balanceSen)}</strong> by <strong>{date(b.invoice.dueOn)}</strong> to confirm your place.
+                  {b.invoice.status === "unpaid" && " If nothing is paid by then, your booking is cancelled."}
+                </p>
+              ) : (
+                <p className="muted">{moveIn(b)}</p>
+              )}
+              <div className="row" style={{ ["--gap" as string]: "10px" }}>
+                {b.status === "pending_payment" && b.invoice && <Link className="btn primary" href={`/pay/${b.invoice.id}`}>Pay now</Link>}
+                <Link className="btn" href={`/residences/${b.room.property.id}`}>See the residence</Link>
               </div>
-              <ErrorBox error={applications.error ?? offers.error ?? bookings.error ?? answering.error} />
-              <Done message={answering.done} />
-              {(applications.loading || offers.loading || bookings.loading) && <Loading />}
+            </RoomCard>
+          ))}
 
-              {pendingOffers.map((o) => (
-                <article key={o.id} className="card tight stack" style={{ background: "var(--accent-tint)" }}>
-                  <div className="row between">
-                    <strong>You've been offered room {o.room.number}</strong>
-                    <span className="small">Answer by {dateTime(o.expiresAt)}</span>
-                  </div>
-                  <span className="small">
-                    {o.room.property.name} · {o.room.block.name} · {o.room.roomType.name} · {rm(o.room.priceSen)} {perPeriod(o.room.roomType.billingPeriod)}
-                  </span>
-                  <span className="small muted">
-                    {o.window.name}: {date(o.window.tenancyStart)} to {date(o.window.tenancyEnd)} · deposit {rm(o.window.depositSen)} · reservation fee {rm(o.window.reservationFeeSen)}
-                    {o.window.depositSen + o.window.reservationFeeSen > 0 && <> · pay within {o.window.paymentDueDays} {o.window.paymentDueDays === 1 ? "day" : "days"} of accepting</>}
-                  </span>
-                  <div className="row" style={{ ["--gap" as string]: "8px" }}>
-                    <button className="btn primary sm" disabled={answering.busy} onClick={() => answer(o.id, true)}>Accept offer</button>
-                    <button className="btn sm" disabled={answering.busy} onClick={() => { if (confirm("Decline this room? The housing office may offer you another one.")) answer(o.id, false); }}>Decline</button>
-                  </div>
-                </article>
-              ))}
+          {loaded && !pending.length && !live.length && (
+            <section className="card row between">
+              <div className="stack grow" style={{ ["--gap" as string]: "6px" }}>
+                <h2>{app ? `Your application · ${app.window.name}` : "No room yet"}</h2>
+                <p className="muted small">
+                  {app
+                    ? app.preferences.map((x) => `${x.property.name} (${x.roomType.name})`).join(", ") || "No choices yet"
+                    : "Choose the residences you'd like and the housing office will offer you a room."}
+                </p>
+              </div>
+              <Link className={app ? "btn" : "btn primary"} href="/apply">{app ? "View application" : "Apply for a room"}</Link>
+            </section>
+          )}
 
-              {bookingList.map((b) => (
-                <article key={b.id} className="card tight row between">
-                  <div className="stack" style={{ ["--gap" as string]: "4px" }}>
-                    <strong>Room {b.room.number} · {b.room.property.name}</strong>
-                    <span className="small muted">{b.window.name} · {date(b.startDate)} to {date(b.endDate)} · {b.room.roomType.name}</span>
-                    {b.invoice && b.invoice.status !== "void" && (
-                      <span className="small">
-                        {b.invoice.number}: {b.invoice.balanceSen ? <><strong>{rm(b.invoice.balanceSen)}</strong> left to pay of {rm(b.invoice.totalSen)}</> : <>{rm(b.invoice.totalSen)} paid in full</>}
-                      </span>
-                    )}
-                    {b.status === "pending_payment" && (
-                      <span className="small">
-                        Pay at the housing office{b.invoice && <> by <strong>{date(b.invoice.dueOn)}</strong></>} to confirm your place.
-                        {b.invoice?.status === "unpaid" && " If nothing is paid by then, your booking is cancelled."} Online payment is coming soon.
-                      </span>
-                    )}
-                    {b.status === "cancelled" && b.cancelReason && <span className="small">Cancelled: {b.cancelReason}</span>}
-                  </div>
+          <Bills invoices={invoices} nextRentOn={live.find((b) => b.status !== "pending_payment")?.nextRentOn} />
+
+          <section id="repairs" className="card stack">
+            <div className="row between">
+              <h2>Repairs</h2>
+              <button className="btn" disabled aria-describedby="repairs-note">Report an issue</button>
+            </div>
+            <p id="repairs-note" className="muted small">Reporting repairs here is coming soon. For now, tell the housing office about anything broken in your room.</p>
+          </section>
+
+          {past.length + missed.length > 0 && (
+            <section className="card stack">
+              <h2>Earlier</h2>
+              {past.map((b) => (
+                <div key={b.id} className="row between small">
+                  <span className="grow">
+                    Room {b.room.number}, {b.room.property.name} · {date(b.startDate)} – {date(b.endDate)}
+                    {b.cancelReason && <span className="muted"> · {b.cancelReason}</span>}
+                  </span>
                   <StatusBadge value={b.status} />
-                </article>
-              ))}
-
-              {apps.filter((a) => a.status !== "withdrawn").map((a) => (
-                <div key={a.id} className="row between small">
-                  <span>Application · {a.window.name} · {a.preferences.map((x) => `${x.property.name} (${x.roomType.name})`).join(", ") || "no choices yet"}</span>
-                  <StatusBadge value={a.status} />
                 </div>
               ))}
-              {offerList.filter((o) => o.status !== "pending" && o.status !== "accepted").map((o) => (
-                <div key={o.id} className="row between small muted">
-                  <span>Offer of room {o.room.number}, {o.room.property.name}</span>
+              {missed.map((o) => (
+                <div key={o.id} className="row between small">
+                  <span className="grow">Offer of room {o.room.number}, {o.room.property.name}</span>
                   <StatusBadge value={o.status} />
                 </div>
               ))}
-              {!applications.loading && !apps.length && !bookingList.length && (
-                <p className="muted small">You haven't applied yet. <Link href="/apply">Apply for a room</Link>.</p>
-              )}
             </section>
           )}
-          <section className="card stack">
-            <div className="row between">
-              <h2 style={{ fontSize: 22 }}>
-                Notifications {notes.data ? <span className="badge accent">{notes.data.unreadCount} unread</span> : null}
-              </h2>
-              <div className="row" style={{ ["--gap" as string]: "8px" }}>
-                <button className="chip" aria-pressed={unreadOnly} onClick={() => { setUnreadOnly(!unreadOnly); setPage(1); }}>Unread only</button>
-                <button className="btn sm" disabled={marking.busy} onClick={() => marking.run(async () => { await call(api.v1.notifications["read-all"].post()); notes.reload(); })}>Mark all read</button>
-              </div>
-            </div>
-            <ErrorBox error={notes.error ?? marking.error} />
-            {notes.loading && <Loading />}
-            {notes.data?.data.length === 0 && <p className="muted">Nothing here yet.</p>}
-            {notes.data?.data.map((n) => (
-              <article key={n.id} className="card tight row between" style={{ background: n.read ? "var(--card)" : "var(--accent-tint)" }}>
-                <div className="stack grow" style={{ ["--gap" as string]: "4px" }}>
-                  <strong>{n.title}</strong>
-                  <span className="small">{n.body}</span>
-                  <span className="small muted">{dateTime(n.createdAt)} · {n.type}{n.link ? <> · <a href={n.link}>open</a></> : null}</span>
-                </div>
-                {!n.read && (
-                  <button className="btn sm" onClick={() => marking.run(async () => { await call(api.v1.notifications({ id: n.id }).read.post()); notes.reload(); })}>Mark read</button>
-                )}
-              </article>
-            ))}
-            <Pager page={notes.data?.page} onPage={setPage} />
-          </section>
-
-          <form
-            className="card stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const v = formValues(e.currentTarget);
-              account.run(async () => {
-                await call(api.v1.me.patch({ name: v.name, phone: v.phone ?? null }));
-                await s.refresh();
-                return "Saved.";
-              });
-            }}
-          >
-            <h2 style={{ fontSize: 22 }}>Your account</h2>
-            <div className="form-grid">
-              <Field label="Name" name="name" defaultValue={s.user.name} required error={account.error} />
-              <Field label="Phone" name="phone" defaultValue={s.user.phone ?? ""} error={account.error} />
-              <Field label="Email" value={s.user.email} readOnly hint={s.user.emailVerified ? "Confirmed" : "Not confirmed"} />
-            </div>
-            <ErrorBox error={account.error} />
-            <Done message={account.done} />
-            <div><button className="btn primary" disabled={account.busy}>Save</button></div>
-          </form>
         </div>
 
-        <aside className="stack" style={{ ["--gap" as string]: "24px" }}>
-          <section className="card stack">
-            <h2 style={{ fontSize: 20 }}>Notices</h2>
-            <ErrorBox error={news.error} />
-            {news.loading && <Loading />}
-            {news.data?.data.length === 0 && <p className="muted small">No announcements.</p>}
-            {news.data?.data.map((a) => (
-              <article key={a.id} className="stack" style={{ ["--gap" as string]: "4px", borderTop: "1px solid var(--line-2)", paddingTop: 12 }}>
-                <span className="small muted">{dateTime(a.createdAt)}{a.propertyId ? "" : " · university-wide"}</span>
-                <strong>{a.title}</strong>
-                <span className="small" style={{ whiteSpace: "pre-wrap" }}>{a.body}</span>
-              </article>
+        <aside className="stack" style={{ ["--gap" as string]: "20px" }}>
+          <Notices from={university} />
+          <section className="card documents">
+            <h2>Your documents</h2>
+            <div>
+              <span>Tenancy contract</span>
+              <span className="muted">{live.length ? "Coming soon" : "After you accept"}</span>
+            </div>
+            {apps.map((a) => (
+              <div key={a.id}>
+                <Link href="/apply">Application · {a.window.name}</Link>
+                <span className="muted">{label(a.status)}</span>
+              </div>
             ))}
+            {profile.data && (
+              <div>
+                <span>ID document</span>
+                {p?.idDocumentUrl ? <a href={p.idDocumentUrl} target="_blank" rel="noreferrer">View</a> : <span className="muted">Not uploaded</span>}
+              </div>
+            )}
           </section>
-          {isStudent && (
-            <section className="card stack">
-              <h2 style={{ fontSize: 20 }}>Your documents</h2>
-              {p?.idDocumentUrl ? <a href={p.idDocumentUrl} target="_blank" rel="noreferrer">ID document</a> : <span className="small muted">No ID document uploaded.</span>}
-              <span className="small muted">Your tenancy contract will appear here in a later update.</span>
-            </section>
-          )}
         </aside>
       </div>
+    </main>
+  );
+}
+
+export default function MyStayPage() {
+  const s = useSession();
+  if (s.loading) return <main className="wrap page"><Loading /></main>;
+  if (!s.user) return <main className="wrap page"><Gate need="signin" /></main>;
+
+  const name = s.user.name.split(" ")[0]!;
+  if (s.role === "student") return <StudentStay name={name} university={s.current!.name} />;
+  return (
+    <main className="wrap page stay">
+      <div className="stack" style={{ ["--gap" as string]: "6px" }}>
+        <h1>Hi {name}</h1>
+        <p className="muted">{s.isStaff ? <>Students see their room and bills here. Your work is in the <Link href="/staff">staff console</Link>.</> : "You're not a member of a university yet."}</p>
+      </div>
+      {s.current && <div style={{ maxWidth: 560 }}><Notices from={s.current.name} /></div>}
     </main>
   );
 }

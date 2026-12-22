@@ -4,6 +4,7 @@ import {
   APPLICATION_STATUSES,
   BOOKING_STATUSES,
   GENDERS,
+  INVOICE_KINDS,
   INVOICE_STATUSES,
   OFFER_STATUSES,
   WINDOW_STATUSES,
@@ -14,7 +15,7 @@ import {
   type Offer,
   type User,
 } from "../../models";
-import { RoomSchema, toRoom } from "../properties/schemas";
+import { BillingPeriodSchema, RoomSchema, toRoom } from "../properties/schemas";
 
 // Response shapes for the Applications and bookings milestone, and the functions that build them.
 
@@ -202,19 +203,26 @@ export const InvoiceStatusSchema = oneOf(INVOICE_STATUSES);
 export const InvoiceSummarySchema = t.Object({
   id: Uuid,
   number: t.String(),
-  /** `void` once the booking is cancelled; `paidSen` is then money to refund. */
+  /** `booking` is the deposit and reservation fee; `rent` covers `periodStart` to `periodEnd`. */
+  kind: oneOf(INVOICE_KINDS),
+  periodStart: t.Nullable(DateOnly),
+  periodEnd: t.Nullable(DateOnly),
+  /** `void` once the booking is cancelled, or for rent after check-out; `paidSen` is then money to refund. */
   status: InvoiceStatusSchema,
   totalSen: t.Integer(),
   paidSen: t.Integer(),
   /** Still to pay. */
   balanceSen: t.Integer(),
-  /** The last day to pay. With nothing paid by then, a `pending_payment` booking is cancelled. */
+  /** The last day to pay. With nothing paid on a `booking` invoice by then, its `pending_payment` booking is cancelled. */
   dueOn: DateOnly,
 });
 
 export const toInvoiceSummary = (i: Invoice): Static<typeof InvoiceSummarySchema> => ({
   id: i.id,
   number: i.number,
+  kind: i.kind,
+  periodStart: i.periodStart ?? null,
+  periodEnd: i.periodEnd ?? null,
   status: i.status,
   totalSen: i.totalSen,
   paidSen: i.paidSen,
@@ -231,7 +239,12 @@ export const BookingSchema = t.Object({
   student: StudentRefSchema,
   room: RoomSchema,
   window: t.Object({ id: Uuid, name: t.String() }),
-  /** Null when there was nothing to pay, or the booking is older than invoices. */
+  /** The room's price when the student accepted, per `rentPeriod`. */
+  rentSen: t.Integer(),
+  rentPeriod: BillingPeriodSchema,
+  /** The first day not billed for yet, a week before which its invoice is made; null when there's nothing more to bill. */
+  nextRentOn: t.Nullable(DateOnly),
+  /** For the deposit and fee; rent is at GET /v1/invoices. Null when there was nothing to pay, or the booking is older than invoices. */
   invoice: t.Nullable(InvoiceSummarySchema),
   confirmedAt: t.Nullable(DateTime),
   checkedInAt: t.Nullable(DateTime),
@@ -254,6 +267,9 @@ export const toBooking = (b: Booking): Static<typeof BookingSchema> => {
     student: toStudentRef(b.student!),
     room: toRoom(b.room!),
     window: { id: w.id, name: w.name },
+    rentSen: b.rentSen,
+    rentPeriod: b.rentPeriod,
+    nextRentOn: b.nextRentOn ?? null,
     invoice: b.invoice ? toInvoiceSummary(b.invoice) : null,
     confirmedAt: isoOrNull(b.confirmedAt),
     checkedInAt: isoOrNull(b.checkedInAt),

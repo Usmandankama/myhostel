@@ -91,7 +91,8 @@ Booking.belongsTo(Room, { foreignKey: "roomId", as: "room" });
 
 // ---------- Invoices and payments ----------
 
-Booking.hasOne(Invoice, { foreignKey: "bookingId", as: "invoice" });
+// Its deposit and fee invoice; rent invoices are found by booking id
+Booking.hasOne(Invoice, { foreignKey: "bookingId", as: "invoice", scope: { kind: "booking" } });
 Invoice.belongsTo(Booking, { foreignKey: "bookingId", as: "booking" });
 Invoice.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Invoice.hasMany(Payment, { foreignKey: "invoiceId", as: "payments" });

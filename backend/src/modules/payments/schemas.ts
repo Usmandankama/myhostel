@@ -1,18 +1,20 @@
 import { t, type Static } from "elysia";
+import { env } from "../../config/env";
 import { DateOnly, DateTime, Uuid, iso, isoOrNull, oneOf } from "../../lib/http";
-import { INVOICE_ITEM_KINDS, PAYMENT_METHODS, type Invoice, type Payment } from "../../models";
+import { INVOICE_ITEM_KINDS, OFFICE_PAYMENT_METHODS, PAYMENT_METHODS, type Invoice, type Payment } from "../../models";
 import { BookingStatusSchema, InvoiceSummarySchema, StudentRefSchema, toInvoiceSummary, toStudentRef } from "../bookings/schemas";
 
 // Response shapes for the Payments milestone, and the functions that build them.
 
-export const PaymentMethodSchema = oneOf(PAYMENT_METHODS);
+export const OfficePaymentMethodSchema = oneOf(OFFICE_PAYMENT_METHODS);
 
 const NamedRef = t.Object({ id: Uuid, name: t.String() });
 
 export const PaymentSchema = t.Object({
   id: Uuid,
   amountSen: t.Integer(),
-  method: PaymentMethodSchema,
+  /** `test` is a pretend online payment: no money was received. */
+  method: oneOf(PAYMENT_METHODS),
   /** Receipt, transfer or cheque number. */
   reference: t.Nullable(t.String()),
   /** The day the money was received. */
@@ -68,6 +70,8 @@ export const toInvoice = (i: Invoice): Static<typeof InvoiceSchema> => {
 export const InvoiceDetailSchema = t.Composite([
   InvoiceSchema,
   t.Object({
+    /** The student can use POST /v1/invoices/:id/test-payment now. */
+    canPayOnline: t.Boolean(),
     /** Oldest first, voided ones included. */
     payments: t.Array(PaymentSchema),
   }),
@@ -76,5 +80,6 @@ export const InvoiceDetailSchema = t.Composite([
 /** Needs `payments` (with `recordedBy`) loaded too. */
 export const toInvoiceDetail = (i: Invoice): Static<typeof InvoiceDetailSchema> => ({
   ...toInvoice(i),
+  canPayOnline: env.testPayments && i.balanceSen() > 0,
   payments: i.payments!.map(toPayment),
 });

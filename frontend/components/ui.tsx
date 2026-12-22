@@ -171,7 +171,7 @@ export function Pager({
 export function StatusBadge({ value }: { value: string }) {
   const tone =
     ["active", "available", "verified", "accepted", "open", "approved", "confirmed", "checked_in", "paid"].includes(value) ? "ok"
-    : ["inactive", "revoked", "disabled", "blocked", "rejected", "cancelled", "declined", "expired", "void"].includes(value) ? "bad"
+    : ["inactive", "revoked", "disabled", "blocked", "rejected", "cancelled", "declined", "expired", "void", "overdue"].includes(value) ? "bad"
     : ["maintenance", "pending", "occupied", "submitted", "under_review", "pending_payment", "unpaid", "partially_paid"].includes(value) ? "warn"
     : "";
   return <span className={`badge ${tone}`}>{value.replace(/_/g, " ")}</span>;

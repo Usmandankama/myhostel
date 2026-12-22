@@ -21,6 +21,8 @@ export const env = {
   port,
   databaseUrl: required("DATABASE_URL"),
   dbLogging: optional("DB_LOGGING", "false") === "true",
+  /** Students can "pay" online without a gateway: it always succeeds and no money moves. Never in production. */
+  testPayments: nodeEnv !== "production",
   jwtSecret: required("JWT_SECRET"),
   accessTokenTtlDays: Number(optional("ACCESS_TOKEN_TTL_DAYS", "7")),
   webUrl: optional("WEB_URL", "http://localhost:3000").replace(/\/$/, ""),

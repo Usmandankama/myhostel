@@ -74,9 +74,16 @@ export const LIVE_BOOKING_STATUSES = ["pending_payment", "confirmed", "checked_i
 export const INVOICE_STATUSES = ["unpaid", "partially_paid", "paid", "void"] as const;
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
 
-export const INVOICE_ITEM_KINDS = ["deposit", "reservation_fee"] as const;
+/** `booking` is the deposit and reservation fee that confirm a booking; `rent` covers part of its tenancy. */
+export const INVOICE_KINDS = ["booking", "rent"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
+
+export const INVOICE_ITEM_KINDS = ["deposit", "reservation_fee", "rent"] as const;
 export type InvoiceItemKind = (typeof INVOICE_ITEM_KINDS)[number];
 
 /** Ways of paying at the housing office. */
-export const PAYMENT_METHODS = ["cash", "bank_transfer", "card", "cheque"] as const;
+/** How the office can be paid. */
+export const OFFICE_PAYMENT_METHODS = ["cash", "bank_transfer", "card", "cheque"] as const;
+/** `test` is a student's pretend online payment, until there's a gateway. */
+export const PAYMENT_METHODS = [...OFFICE_PAYMENT_METHODS, "test"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

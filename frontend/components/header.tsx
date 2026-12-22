@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useSession } from "@/lib/session";
+import { AccountBar, UniversitySelect } from "./account-bar";
 import { Logo } from "./ui";
 
 export function Header() {
@@ -13,8 +14,11 @@ export function Header() {
   const open = openOn === path;
   const here = (href: string) => (path === href || (href !== "/" && path.startsWith(href)) ? "page" : undefined);
 
+  // My stay has its own header: a student's sections, and the account behind a bell and their initials
+  const stay = !!s.user && path.startsWith("/my-stay");
+
   return (
-    <header className="site-header" onKeyDown={(e) => e.key === "Escape" && setOpenOn(undefined)}>
+    <header className="site-header" data-stay={stay || undefined} onKeyDown={(e) => e.key === "Escape" && setOpenOn(undefined)}>
       <div className="wrap">
         <Link href="/" className="brand">
           <Logo size={40} />
@@ -27,29 +31,29 @@ export function Header() {
         </button>
         <div id="site-menu" className="site-menu" data-open={open || undefined} onClick={(e) => (e.target as Element).closest("a") && setOpenOn(undefined)}>
           <nav aria-label="Main" className="nav">
-            <Link href="/search" aria-current={here("/search")}>Find a room</Link>
-            {s.role === "student" && <Link href="/apply" aria-current={here("/apply")}>Apply</Link>}
-            {s.user && <Link href="/my-stay" aria-current={here("/my-stay")}>My stay</Link>}
-            {s.isStaff && <Link href="/staff" aria-current={here("/staff")}>Staff console</Link>}
+            {stay && s.role === "student" ? (
+              <>
+                <Link href="/my-stay" aria-current={path === "/my-stay" ? "page" : undefined}>My stay</Link>
+                <Link href="/my-stay#bills">Bills</Link>
+                <Link href="/my-stay#repairs">Repairs</Link>
+                <Link href="/my-stay#notices">Notices</Link>
+              </>
+            ) : (
+              <>
+                <Link href="/search" aria-current={here("/search")}>Find a room</Link>
+                {s.role === "student" && <Link href="/apply" aria-current={here("/apply")}>Apply</Link>}
+                {s.user && <Link href="/my-stay" aria-current={here("/my-stay")}>My stay</Link>}
+                {s.isStaff && <Link href="/staff" aria-current={here("/staff")}>Staff console</Link>}
+              </>
+            )}
           </nav>
-          <div className="row account" style={{ ["--gap" as string]: "10px" }}>
+          {!stay && <div className="row account" style={{ ["--gap" as string]: "10px" }}>
             {s.loading ? null : s.user ? (
               <>
                 {s.memberships.length > 1 ? (
                   <label className="small muted row" style={{ ["--gap" as string]: "6px" }}>
                     University
-                    <select
-                      className="input sm"
-                      style={{ width: "auto", maxWidth: "100%" }}
-                      value={s.current?.universityId}
-                      onChange={(e) => s.switchUniversity(e.target.value)}
-                    >
-                      {s.memberships.map((m) => (
-                        <option key={m.universityId} value={m.universityId}>
-                          {m.name} · {m.role.replace(/_/g, " ")}
-                        </option>
-                      ))}
-                    </select>
+                    <UniversitySelect />
                   </label>
                 ) : (
                   s.current && (
@@ -67,8 +71,9 @@ export function Header() {
                 <Link className="btn primary" href="/register">Create account</Link>
               </>
             )}
-          </div>
+          </div>}
         </div>
+        {stay && <AccountBar />}
       </div>
     </header>
   );

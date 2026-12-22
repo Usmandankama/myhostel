@@ -55,7 +55,7 @@ describe("invoices", () => {
   test("accepting an offer bills the deposit and fee as they were then", async () => {
     const { student, booking, invoiceId } = await book("Nora");
     expect(booking.status).toBe("pending_payment");
-    expect(booking.invoice).toEqual({ id: invoiceId, number: "INV-000001", status: "unpaid", totalSen: 35_000, paidSen: 0, balanceSen: 35_000, dueOn: isoDay(7) });
+    expect(booking.invoice).toEqual({ id: invoiceId, number: "INV-000001", kind: "booking", periodStart: null, periodEnd: null, status: "unpaid", totalSen: 35_000, paidSen: 0, balanceSen: 35_000, dueOn: isoDay(7) });
 
     // A later change to the window doesn't change what she owes
     await call("PATCH", `/v1/application-windows/${paidWindow}`, { token: admin, uni, body: { depositSen: 99_000 } });

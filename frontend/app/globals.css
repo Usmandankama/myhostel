@@ -171,6 +171,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .badge.bad { background: var(--bad-tint); color: var(--bad); }
 .badge.accent { background: var(--accent-tint); color: var(--accent-dark); }
 
+/* A row that opens something */
+.line-btn { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 12px; font: inherit; font-size: 13px; text-align: left; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.line-btn:hover { background: #fbf9f6; }
+
+/* Paying */
+.pay { max-width: 520px; margin: 0 auto; }
+.pay-option { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+.pay-option:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
+.pay-tick { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--ok-tint); color: var(--ok); }
+
 /* Tables */
 .table-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
 table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -329,6 +339,95 @@ table.t.rooms td, table.t.rooms th { padding: 14px 18px; vertical-align: middle;
 .auth-side li > .stack > span { color: #d6d3d1; font-size: 14.5px; line-height: 1.5; }
 .auth-side .num { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accent); font-weight: 700; }
 @media (max-width: 880px) { .auth { grid-template-columns: 1fr; } .auth-side { display: none; } .auth-card { padding: 28px 22px; } }
+
+/* My stay */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.link-btn { font: inherit; font-size: 13px; font-weight: 500; color: var(--accent); background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.link-btn:hover { color: var(--accent-dark); }
+.link-btn:disabled { color: var(--ink-3); text-decoration: none; cursor: default; }
+.site-header[data-stay] .nav a { position: relative; }
+.site-header[data-stay] .nav a[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.site-header[data-stay] .nav a[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px; background: var(--ink); }
+.header-actions { display: flex; align-items: center; gap: 12px; }
+.header-panel { position: relative; }
+.bell, .avatar { position: relative; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.bell:hover, .avatar:hover { border-color: var(--ink-3); }
+.avatar { background: var(--accent-tint); border-color: var(--accent-tint); color: var(--accent-dark); }
+.bell-dot { position: absolute; top: 9px; right: 10px; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); border: 2px solid var(--card); }
+.panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 20; width: min(360px, calc(100vw - 2 * var(--gutter))); max-height: min(560px, calc(100dvh - 100px)); overflow-y: auto; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 18px 44px rgba(23, 25, 28, 0.14); }
+.panel-links { display: flex; flex-direction: column; border-top: 1px solid var(--line-2); padding-top: 8px; }
+.panel-links > * { font: inherit; font-size: 15px; font-weight: 500; text-align: left; color: var(--ink); text-decoration: none; background: none; border: 0; border-radius: 10px; padding: 10px; margin: 0 -10px; cursor: pointer; }
+.panel-links > :hover { background: #f1efeb; color: var(--ink); }
+.note { display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.45; border-top: 1px solid var(--line-2); padding-top: 12px; }
+.note[data-unread] > strong::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--accent); }
+
+.stay { display: flex; flex-direction: column; gap: 28px; }
+.stay h1 { font-size: clamp(30px, 4vw, 38px); line-height: 1.15; }
+.stay h2 { font-size: 21px; line-height: 1.25; }
+.stay .badge { display: inline-block; border-radius: 8px; }
+.stay .badge::first-letter { text-transform: uppercase; }
+.progress { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--ink-2); }
+.progress li { border-top: 4px solid #e4e1d8; padding-top: 10px; }
+.progress li[data-done] { border-color: var(--accent); color: var(--ink); }
+.progress li[aria-current] { font-weight: 600; }
+
+.card.room-card { display: grid; grid-template-columns: 220px minmax(0, 1fr); padding: 0; overflow: hidden; }
+.room-card[data-offer] { border-color: var(--accent); }
+.room-photo { position: relative; display: grid; place-items: center; min-height: 200px; background: var(--muted); color: var(--ink-3); font-size: 13px; }
+.room-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.room-body { display: flex; flex-direction: column; gap: 12px; padding: 24px; font-size: 14px; line-height: 1.5; }
+.room-body h2 { font-size: 24px; }
+.eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+.room-facts { display: flex; flex-wrap: wrap; gap: 4px 22px; color: var(--ink-2); }
+.room-facts strong, .room-body p strong { color: var(--ink); }
+
+.bills { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bills th, .bills td { text-align: left; font-weight: 400; padding: 13px 12px 13px 0; border-top: 1px solid var(--line-2); }
+.bills thead th { border: 0; padding-top: 4px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+.bills tbody th { font-weight: 600; white-space: nowrap; }
+.bills .due { white-space: nowrap; }
+.bills .end { text-align: right; padding-right: 0; white-space: nowrap; }
+.bills .end > .muted, .bills .end > a { display: block; font-size: 12.5px; }
+.bills .end > a { font-weight: 600; }
+.receipts { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: #f6f3ee; font-size: 13px; }
+.receipts > div { display: flex; justify-content: space-between; gap: 16px; }
+.receipts > div > :last-child { white-space: nowrap; }
+
+.notices { display: flex; flex-direction: column; gap: 14px; background: var(--dark); border-color: var(--dark); color: #fff; font-size: 14px; line-height: 1.5; }
+.notices > p, .notices article > span, .notices article > p { color: #d6d3d1; }
+.notices article { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.notices article + article { border-top: 1px solid #3b3632; padding-top: 14px; }
+.notices article > span { font-size: 12.5px; }
+.notices article > strong { font-size: 15px; line-height: 1.35; }
+.notices article > p { white-space: pre-wrap; }
+.notices .link-btn { align-self: flex-start; color: #fff; }
+.documents { display: flex; flex-direction: column; gap: 14px; font-size: 14px; }
+.stay .documents h2 { font-size: 16px; }
+.documents > div { display: flex; justify-content: space-between; gap: 16px; }
+.documents > div > :first-child { color: var(--ink); min-width: 0; }
+.documents > div > :last-child { flex: none; }
+@media (max-width: 860px) {
+  .header-actions { order: 1; margin-left: auto; }
+  .site-header[data-stay] .menu-btn { order: 2; margin-left: -8px; }
+  .site-header[data-stay] .nav a[aria-current="page"]::after { display: none; }
+}
+@media (max-width: 640px) {
+  .stay { gap: 22px; }
+  .progress { gap: 5px; font-size: 11.5px; line-height: 1.3; }
+  .card.room-card { grid-template-columns: minmax(0, 1fr); }
+  .room-photo { min-height: 170px; }
+  .room-body { padding: 18px; }
+  .room-body h2 { font-size: 21px; }
+  /* Each bill becomes two lines: what and how much, then its number, date and status */
+  .bills thead { position: absolute; clip-path: inset(50%); }
+  .bills, .bills tbody { display: block; }
+  .bills tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line-2); }
+  .bills tbody th, .bills tbody td { padding: 0; border: 0; }
+  .bills .for { order: -2; grid-column: 1 / 3; font-weight: 600; }
+  .bills .end { order: -1; }
+  .bills tbody th { font-weight: 400; color: var(--ink-3); }
+  .bills .due { color: var(--ink-3); }
+}
 
 /* Tablets: side panels stop sitting beside the content */
 @media (max-width: 1100px) {
