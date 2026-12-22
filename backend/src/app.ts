@@ -6,6 +6,7 @@ import { requestMeta } from "./middleware/request-meta";
 import { bookingsV1 } from "./modules/bookings";
 import { localStorageRoutes, uploadRoutes } from "./modules/files";
 import { authRoutes, identityV1 } from "./modules/identity";
+import { paymentsV1 } from "./modules/payments";
 import { propertiesV1 } from "./modules/properties";
 
 const errorBody = (code: string, message: string, requestId: string, fields: Record<string, string> = {}) => ({
@@ -74,7 +75,7 @@ export const app = new Elysia()
   .get("/health", () => ({ data: { ok: true as const } }), { detail: { tags: ["Health"], hide: true } })
   .use(authRoutes)
   .use(localStorageRoutes)
-  .group("/v1", (v1) => v1.use(identityV1).use(propertiesV1).use(bookingsV1).use(uploadRoutes));
+  .group("/v1", (v1) => v1.use(identityV1).use(propertiesV1).use(bookingsV1).use(paymentsV1).use(uploadRoutes));
 
 /** The API's type, for the frontend's Eden Treaty client. */
 export type App = typeof app;

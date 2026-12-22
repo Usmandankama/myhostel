@@ -7,6 +7,7 @@ import { IdParams, Uuid, dataOf, errorResponses } from "../../lib/http";
 import { ADMIN, STUDENT, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
 import { Application, ApplicationWindow, Booking, Offer, LIVE_BOOKING_STATUSES } from "../../models";
+import { billBooking } from "../payments/service";
 import { assertRoomCanBeGiven, bookingInclude, expireOffers, lockRoom, offerInclude, studentProfile, tenancyOf } from "./rules";
 import { BookingSchema, OfferSchema, OfferStatusSchema, toBooking, toOffer } from "./schemas";
 
@@ -195,6 +196,7 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
           },
           transaction,
         );
+        await billBooking({ user, university, meta }, booking, window, transaction);
         return booking.id;
       });
       const booking = await Booking.findByPk(bookingId, { include: bookingInclude(university.id) });
@@ -208,7 +210,8 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
       detail: {
         summary: "Accept an offer",
         description:
-          "Creates a booking in `pending_payment` for the window's tenancy dates. 409 OFFER_EXPIRED, OFFER_NOT_PENDING, ALREADY_BOOKED (another booking overlaps), " +
+          "Creates a booking in `pending_payment` for the window's tenancy dates, with an invoice for the deposit and reservation fee, due after the window's `paymentDueDays`. " +
+          "If both are zero there's no invoice and the booking is `confirmed` at once. 409 OFFER_EXPIRED, OFFER_NOT_PENDING, ALREADY_BOOKED (another booking overlaps), " +
           "or ROOM_UNAVAILABLE if the room has been taken out of use since it was offered.",
       },
     },

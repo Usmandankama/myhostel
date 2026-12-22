@@ -6,10 +6,12 @@ import { AuditLog } from "./audit-log";
 import { Block } from "./block";
 import { Booking } from "./booking";
 import { HeadLease } from "./head-lease";
+import { Invoice } from "./invoice";
 import { Media } from "./media";
 import { Membership } from "./membership";
 import { Notification } from "./notification";
 import { Offer } from "./offer";
+import { Payment } from "./payment";
 import { Property } from "./property";
 import { Room } from "./room";
 import { RoomType } from "./room-type";
@@ -83,6 +85,16 @@ Booking.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Booking.belongsTo(User, { foreignKey: "studentId", as: "student" });
 Booking.belongsTo(Room, { foreignKey: "roomId", as: "room" });
 
+// ---------- Invoices and payments ----------
+
+Booking.hasOne(Invoice, { foreignKey: "bookingId", as: "invoice" });
+Invoice.belongsTo(Booking, { foreignKey: "bookingId", as: "booking" });
+Invoice.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Invoice.hasMany(Payment, { foreignKey: "invoiceId", as: "payments" });
+Payment.belongsTo(Invoice, { foreignKey: "invoiceId", as: "invoice" });
+Payment.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Payment.belongsTo(User, { foreignKey: "recordedById", as: "recordedBy" });
+
 export {
   Announcement,
   Application,
@@ -91,10 +103,12 @@ export {
   Block,
   Booking,
   HeadLease,
+  Invoice,
   Media,
   Membership,
   Notification,
   Offer,
+  Payment,
   Property,
   Room,
   RoomType,
@@ -106,3 +120,4 @@ export {
 };
 export * from "./enums";
 export type { Preference } from "./application";
+export type { InvoiceItem } from "./invoice";

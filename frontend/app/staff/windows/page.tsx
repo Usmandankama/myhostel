@@ -25,6 +25,7 @@ function windowBody(form: HTMLFormElement) {
     tenancyStart: v.tenancyStart ?? "",
     tenancyEnd: v.tenancyEnd ?? "",
     offerExpiryHours: Number(v.offerExpiryHours ?? 72),
+    paymentDueDays: Number(v.paymentDueDays ?? 7),
     depositSen: toSen(v.deposit) ?? 0,
     reservationFeeSen: toSen(v.reservationFee) ?? 0,
   };
@@ -46,6 +47,7 @@ function WindowForm({ initial, busy, error, onSubmit, submitLabel }: {
         <Field label="Tenancy starts" name="tenancyStart" type="date" required defaultValue={initial?.tenancyStart} error={error} />
         <Field label="Tenancy ends" name="tenancyEnd" type="date" required defaultValue={initial?.tenancyEnd} error={error} />
         <Field label="Hours to accept an offer" name="offerExpiryHours" type="number" min={1} max={720} defaultValue={initial?.offerExpiryHours ?? 72} error={error} />
+        <Field label="Days to pay after accepting" name="paymentDueDays" type="number" min={1} max={90} defaultValue={initial?.paymentDueDays ?? 7} error={error} hint="With nothing paid by then, the booking is cancelled" />
         <Field label="Deposit (RM)" name="deposit" type="number" min={0} step="0.01" defaultValue={initial ? initial.depositSen / 100 : 0} error={error} hint={<code>depositSen</code>} />
         <Field label="Reservation fee (RM)" name="reservationFee" type="number" min={0} step="0.01" defaultValue={initial ? initial.reservationFeeSen / 100 : 0} error={error} hint={<code>reservationFeeSen</code>} />
       </div>
@@ -105,7 +107,7 @@ export default function WindowsPage() {
       {list.loading && <Loading />}
       <div className="table-box">
         <table className="t">
-          <thead><tr><th>Name</th><th>Applications</th><th>Tenancy</th><th>Deposit · fee</th><th>Offer expiry</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Applications</th><th>Tenancy</th><th>Deposit · fee</th><th>To accept · to pay</th><th>Status</th><th></th></tr></thead>
           <tbody>
             {windows.map((w) => (
               <tr key={w.id}>
@@ -113,7 +115,7 @@ export default function WindowsPage() {
                 <td className="small">{dateTime(w.opensAt)} to<br />{dateTime(w.closesAt)}</td>
                 <td className="small">{date(w.tenancyStart)} to<br />{date(w.tenancyEnd)}</td>
                 <td className="small">{rm(w.depositSen)} · {rm(w.reservationFeeSen)}</td>
-                <td className="small">{w.offerExpiryHours} h</td>
+                <td className="small">{w.offerExpiryHours} h · {w.paymentDueDays} d</td>
                 <td><StatusBadge value={w.status} /></td>
                 <td>
                   <div className="row" style={{ ["--gap" as string]: "6px", flexWrap: "nowrap" }}>

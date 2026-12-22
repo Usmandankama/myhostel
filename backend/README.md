@@ -62,8 +62,9 @@ Verify the student (`POST /v1/students/:id/verify`) before approving it.
 
 ```
 src/
-├── index.ts          # starts the server; exports the App type for Eden
+├── index.ts          # starts the server and the jobs; exports the App type for Eden
 ├── app.ts            # the Elysia app, error format, /openapi
+├── jobs.ts           # work that runs by itself every ten minutes: payment reminders and cancellations
 ├── config/env.ts     # environment variables
 ├── db/               # Sequelize connection, migrations, seeders, CLI
 ├── models/           # Sequelize models and their associations
@@ -73,6 +74,7 @@ src/
     ├── identity/     # milestone 1: auth, me, students, staff, notifications, announcements, audit log
     ├── properties/   # milestone 2: properties, blocks, room types, rooms, head leases, media
     ├── bookings/     # milestone 3: application windows, applications, offers, bookings; rules.ts says who gets which room
+    ├── payments/     # milestone 4: invoices and office payments; service.ts makes every change to money
     └── files/        # POST /v1/uploads, and /storage/* when files are kept on disk
 ```
 
@@ -103,8 +105,21 @@ src/
    offered. The offer holds a bed for `offerExpiryHours`.
 5. The student accepts, creating a booking in `pending_payment` for the window's tenancy dates, or declines, and the
    admin can offer another room.
-6. The booking becomes `confirmed` when paid (online payments arrive in milestone 4; until then, or for payments at the
-   office, an admin calls `POST /v1/bookings/:id/confirm`). Managers check the student in and out.
+   Accepting also creates an invoice for the window's deposit and reservation fee, as they are at that moment. If both
+   are zero there's no invoice, and the booking is `confirmed` at once.
+6. The student pays at the office and an admin records it with `POST /v1/invoices/:id/payments`, in one or more parts.
+   Paying in full makes the booking `confirmed`. Managers check the student in and out.
+
+The invoice is due `paymentDueDays` after accepting (7 unless the window says otherwise), and an admin can move the date
+with `PATCH /v1/invoices/:id`. The student is reminded by notification and email two days before. If nothing has been
+paid by the end of the due date, the booking is cancelled and the bed is free again. A part-paid booking is never
+cancelled automatically: `GET /v1/invoices?overdue=true` lists it for the office. `src/jobs.ts` runs this inside the API,
+when it starts and every ten minutes.
+
+There's no online payment yet.
+Payments are never edited or deleted. `POST /v1/payments/:id/void` takes back a mistaken or bounced one, which puts a
+`confirmed` booking back to `pending_payment` with at least three days to pay. Cancelling a booking voids its invoice; its `paidSen` is then the money
+to refund, which the office does outside the app for now.
 
 A room holds as many students as its room type's capacity. Live bookings (`pending_payment`, `confirmed`,
 `checked_in`) and pending offers that haven't expired each take a bed when their dates overlap. A room can't be

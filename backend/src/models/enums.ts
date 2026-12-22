@@ -64,3 +64,15 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /** Bookings that hold a bed. */
 export const LIVE_BOOKING_STATUSES = ["pending_payment", "confirmed", "checked_in"] as const satisfies readonly BookingStatus[];
+
+// ---------- Invoices and payments (milestone 4) ----------
+
+export const INVOICE_STATUSES = ["unpaid", "partially_paid", "paid", "void"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const INVOICE_ITEM_KINDS = ["deposit", "reservation_fee"] as const;
+export type InvoiceItemKind = (typeof INVOICE_ITEM_KINDS)[number];
+
+/** Ways of paying at the housing office. */
+export const PAYMENT_METHODS = ["cash", "bank_transfer", "card", "cheque"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];

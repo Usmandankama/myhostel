@@ -54,7 +54,7 @@ export default function MyStayPage() {
       offers.reload();
       bookings.reload();
       applications.reload();
-      return accept ? "Offer accepted. Your booking is waiting for payment." : "Offer declined.";
+      return accept ? "Offer accepted. See your booking below for anything left to pay." : "Offer declined.";
     });
 
   return (
@@ -102,6 +102,7 @@ export default function MyStayPage() {
                   </span>
                   <span className="small muted">
                     {o.window.name}: {date(o.window.tenancyStart)} to {date(o.window.tenancyEnd)} · deposit {rm(o.window.depositSen)} · reservation fee {rm(o.window.reservationFeeSen)}
+                    {o.window.depositSen + o.window.reservationFeeSen > 0 && <> · pay within {o.window.paymentDueDays} {o.window.paymentDueDays === 1 ? "day" : "days"} of accepting</>}
                   </span>
                   <div className="row" style={{ ["--gap" as string]: "8px" }}>
                     <button className="btn primary sm" disabled={answering.busy} onClick={() => answer(o.id, true)}>Accept offer</button>
@@ -115,7 +116,17 @@ export default function MyStayPage() {
                   <div className="stack" style={{ ["--gap" as string]: "4px" }}>
                     <strong>Room {b.room.number} · {b.room.property.name}</strong>
                     <span className="small muted">{b.window.name} · {date(b.startDate)} to {date(b.endDate)} · {b.room.roomType.name}</span>
-                    {b.status === "pending_payment" && <span className="small">Pay the deposit and fee to confirm your place. Online payment is coming soon; until then, pay at the housing office.</span>}
+                    {b.invoice && b.invoice.status !== "void" && (
+                      <span className="small">
+                        {b.invoice.number}: {b.invoice.balanceSen ? <><strong>{rm(b.invoice.balanceSen)}</strong> left to pay of {rm(b.invoice.totalSen)}</> : <>{rm(b.invoice.totalSen)} paid in full</>}
+                      </span>
+                    )}
+                    {b.status === "pending_payment" && (
+                      <span className="small">
+                        Pay at the housing office{b.invoice && <> by <strong>{date(b.invoice.dueOn)}</strong></>} to confirm your place.
+                        {b.invoice?.status === "unpaid" && " If nothing is paid by then, your booking is cancelled."} Online payment is coming soon.
+                      </span>
+                    )}
                     {b.status === "cancelled" && b.cancelReason && <span className="small">Cancelled: {b.cancelReason}</span>}
                   </div>
                   <StatusBadge value={b.status} />
@@ -209,7 +220,7 @@ export default function MyStayPage() {
             <section className="card stack">
               <h2 style={{ fontSize: 20 }}>Your documents</h2>
               {p?.idDocumentUrl ? <a href={p.idDocumentUrl} target="_blank" rel="noreferrer">ID document</a> : <span className="small muted">No ID document uploaded.</span>}
-              <span className="small muted">Tenancy contract and bills arrive with the next milestone.</span>
+              <span className="small muted">Your tenancy contract will appear here in a later update.</span>
             </section>
           )}
         </aside>

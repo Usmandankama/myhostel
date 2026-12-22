@@ -91,4 +91,7 @@ test("typed client: application windows, applications and bookings", async () =>
 
   const bookings = await admin.v1.bookings.get({ query: { status: "checked_in" } });
   expect(bookings.data!.page.total).toBe(0);
+  const invoices = await admin.v1.invoices.get({ query: { status: "unpaid" } });
+  const balances: number[] = invoices.data!.data.map((i) => i.balanceSen);
+  expect(balances).toEqual([]);
 });

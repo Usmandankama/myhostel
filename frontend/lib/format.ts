@@ -18,6 +18,9 @@ export function date(iso: string | null | undefined) {
   return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** Money is still owed after the last day to pay (`YYYY-MM-DD`). */
+export const isOverdue = (i: { balanceSen: number; dueOn: string }) => i.balanceSen > 0 && i.dueOn < new Date().toLocaleDateString("en-CA");
+
 export function dateTime(iso: string | null | undefined) {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });

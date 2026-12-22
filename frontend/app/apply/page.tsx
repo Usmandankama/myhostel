@@ -234,7 +234,7 @@ function ApplyForm() {
           </div>
           {win && (
             <div className="stack small" style={{ ["--gap" as string]: "6px" }}>
-              <span className="muted">Due when you accept an offer</span>
+              <span className="muted">Due within {win.paymentDueDays} {win.paymentDueDays === 1 ? "day" : "days"} of accepting an offer</span>
               <div className="row between"><span>Deposit</span><span>{rm(win.depositSen)}</span></div>
               <div className="row between"><span>Reservation fee</span><span>{rm(win.reservationFeeSen)}</span></div>
             </div>

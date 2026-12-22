@@ -98,8 +98,8 @@ site (the `basic_auth` lines in the Caddy example) before anyone uses real stude
 
 ## Deploy on push (optional)
 
-[.github/workflows/deploy.yml](.github/workflows/deploy.yml) runs `./deploy.sh` on the server over SSH after
-every push to `main`. It does nothing until these repository secrets are set
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml) runs the backend's type check and tests after
+every push to `main` and, if they pass, `./deploy.sh` on the server over SSH. It doesn't deploy until these repository secrets are set
 (GitHub → Settings → Secrets and variables → Actions):
 
 | Secret | Value |

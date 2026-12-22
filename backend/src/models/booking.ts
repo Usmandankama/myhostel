@@ -1,6 +1,7 @@
 import { DataTypes, Model, type CreationOptional, type ForeignKey, type InferAttributes, type InferCreationAttributes, type NonAttribute } from "sequelize";
 import { sequelize } from "../db/sequelize";
 import type { BookingStatus } from "./enums";
+import type { Invoice } from "./invoice";
 import type { Offer } from "./offer";
 import type { Room } from "./room";
 import type { University } from "./university";
@@ -27,6 +28,8 @@ export class Booking extends Model<InferAttributes<Booking>, InferCreationAttrib
   declare offer?: NonAttribute<Offer>;
   declare student?: NonAttribute<User>;
   declare room?: NonAttribute<Room>;
+  /** Null when there was nothing to pay, or the booking is older than invoices. */
+  declare invoice?: NonAttribute<Invoice | null>;
 }
 
 Booking.init(

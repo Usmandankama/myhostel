@@ -323,12 +323,16 @@ describe("bookings", () => {
     expect(admins.body.data.map((b: any) => b.id)).toEqual([applications.aliceBooking]);
   });
 
-  test("confirm, check in and check out, with the room's status following", async () => {
+  test("pay, check in and check out, with the room's status following", async () => {
     const id = applications.aliceBooking;
     const early = await call("POST", `/v1/bookings/${id}/check-in`, { token: admin, uni: demo });
     expect(early.body.error.code).toBe("BOOKING_NOT_CONFIRMED");
 
-    const confirmed = await call("POST", `/v1/bookings/${id}/confirm`, { token: admin, uni: demo });
+    const { invoice } = (await call("GET", `/v1/bookings/${id}`, { token: admin, uni: demo })).body.data;
+    expect(invoice.totalSen).toBe(30_000);
+    const paid = await call("POST", `/v1/invoices/${invoice.id}/payments`, { token: admin, uni: demo, body: { amountSen: 30_000, method: "cash" } });
+    expect(paid.status).toBe(201);
+    const confirmed = await call("GET", `/v1/bookings/${id}`, { token: admin, uni: demo });
     expect(confirmed.body.data.status).toBe("confirmed");
     expect(confirmed.body.data.confirmedAt).not.toBeNull();
 
