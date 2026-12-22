@@ -14,9 +14,10 @@ COPY backend backend
 COPY frontend frontend
 WORKDIR /app/frontend
 
-# Baked into the page at build time (the footer's API docs link)
+# Baked into the page at build time: the footer's API docs link, and the site's address for social previews
 ARG NEXT_PUBLIC_API_DOCS_URL=http://localhost:4000/openapi
-ENV NEXT_PUBLIC_API_DOCS_URL=$NEXT_PUBLIC_API_DOCS_URL NEXT_TELEMETRY_DISABLED=1
+ARG SITE_URL=http://localhost:3000
+ENV NEXT_PUBLIC_API_DOCS_URL=$NEXT_PUBLIC_API_DOCS_URL SITE_URL=$SITE_URL NEXT_TELEMETRY_DISABLED=1
 RUN node node_modules/next/dist/bin/next build
 
 ENV PORT=3000

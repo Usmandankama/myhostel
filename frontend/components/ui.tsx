@@ -2,16 +2,23 @@
 import { type ReactNode, useId, useState } from "react";
 import type { apiError } from "@/lib/api";
 import { label as niceLabel } from "@/lib/format";
+import { useHere, withNext } from "@/lib/next-path";
 
 type Err = ReturnType<typeof apiError> | undefined;
 
-export function Logo() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#C2410C" />
-      <path d="M9 23V14l7-5 7 5v9h-5v-5h-4v5z" fill="#FFFFFF" />
-    </svg>
-  );
+const LOGOS = {
+  /** The full logo: white on the terracotta circle. */
+  badge: { src: "/brand/logo.svg", ratio: 1 },
+  /** Just the lettering, in brand colour, for light backgrounds. */
+  mark: { src: "/brand/logo-mark.svg", ratio: 532 / 382 },
+  /** Just the lettering, in white, for dark or brand-coloured backgrounds. */
+  "mark-white": { src: "/brand/logo-mark-white.svg", ratio: 532 / 382 },
+};
+
+/** The MyHostel logo. `size` is its height in px. Decorative unless `alt` is given. */
+export function Logo({ size = 40, variant = "badge", alt = "" }: { size?: number; variant?: keyof typeof LOGOS; alt?: string }) {
+  const { src, ratio } = LOGOS[variant];
+  return <img src={src} width={Math.round(size * ratio)} height={size} alt={alt} style={{ display: "block", flex: "none" }} />;
 }
 
 /** The API's error message, its field errors, the code and the request id for the logs. */
@@ -175,8 +182,9 @@ export function Loading({ what = "Loading" }: { what?: string }) {
 }
 
 /** Shown when a page needs a signed-in user or a role. */
-export function Gate({ need }: { need: "signin" | "student" | "staff" | "admin" }) {
-  const text = {
+export function Gate({ need, text: custom }: { need: "signin" | "student" | "staff" | "admin"; text?: string }) {
+  const here = useHere();
+  const text = custom ?? {
     signin: "Sign in to see this page.",
     student: "This page is for students. Sign in as student@demo.test.",
     staff: "This page is for university staff. Sign in as admin@demo.test or manager@demo.test.",
@@ -186,7 +194,7 @@ export function Gate({ need }: { need: "signin" | "student" | "staff" | "admin" 
     <div className="card stack" style={{ maxWidth: 520 }}>
       <p>{text}</p>
       <div>
-        <a className="btn primary" href="/login">
+        <a className="btn primary" href={withNext("/login", here)}>
           Sign in
         </a>
       </div>

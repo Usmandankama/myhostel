@@ -3,9 +3,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ResidenceMap } from "@/components/residence-map";
-import { ErrorBox, Gate, Loading, StatusBadge } from "@/components/ui";
+import { ErrorBox, Loading, StatusBadge } from "@/components/ui";
 import { api } from "@/lib/api";
 import { label, perPeriod, rm } from "@/lib/format";
+import type { PropertyDetail } from "@/lib/listing";
+import { withNext } from "@/lib/next-path";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
 
@@ -56,8 +58,12 @@ function Lightbox({ photos, index, onIndex, onClose }: { photos: Photo[]; index:
 export default function ResidencePage() {
   const { id } = useParams<{ id: string }>();
   const s = useSession();
-  const signedIn = !!s.current;
-  const res = useApi(() => (signedIn ? api.v1.properties({ id }).get() : null), [signedIn, id]);
+  // Staff load it as staff (inactive residences, Manage); everyone else sees the public page
+  const staff = s.isStaff;
+  const res = useApi<PropertyDetail>(
+    () => (s.loading ? null : staff ? api.v1.properties({ id }).get() : api.v1.public.properties({ id }).get()),
+    [s.loading, staff, id],
+  );
   const [picked, setPicked] = useState<string>();
   const [viewing, setViewing] = useState<number>();
   const [saved, setSaved] = useState(false);
@@ -66,15 +72,18 @@ export default function ResidencePage() {
   useEffect(() => setSaved(localStorage.getItem(`saved:${id}`) === "1"), [id]);
 
   if (s.loading) return <main className="wrap page"><Loading /></main>;
-  if (!signedIn) return <main className="wrap page"><Gate need="signin" /></main>;
 
   const p = res.data?.data;
+  const status = p && "status" in p ? p.status : "active";
+  const university = p && "university" in p ? p.university : s.current ? { id: s.current.universityId, name: s.current.name } : undefined;
+  const ownUniversity = !!university && university.id === s.current?.universityId;
+  const here = `/residences/${id}`;
   const open = p?.roomTypes.filter((t) => t.availableRooms > 0) ?? [];
   const pick = p?.roomTypes.find((t) => t.id === picked) ?? open[0] ?? p?.roomTypes[0];
   const photos: Photo[] = p?.media.filter((m) => m.kind === "photo") ?? [];
   const totalRooms = p?.blocks.reduce((n, b) => n + b.roomCount, 0) ?? 0;
   const freeRooms = p?.roomTypes.reduce((n, t) => n + t.availableRooms, 0) ?? 0;
-  const manager = (p?.manager as { name?: string } | null)?.name;
+  const manager = p && "manager" in p ? (p.manager as { name?: string } | null)?.name : undefined;
 
   async function share() {
     const url = window.location.href;
@@ -99,7 +108,9 @@ export default function ResidencePage() {
   return (
     <main className="wrap page stack" style={{ ["--gap" as string]: "24px", paddingTop: 28 }}>
       <nav aria-label="Breadcrumb" className="small row" style={{ ["--gap" as string]: "8px" }}>
-        <Link href="/search" style={{ fontWeight: 500 }}>Residences at {s.current?.name}</Link>
+        <Link href={university ? `/search?university=${university.id}` : "/search"} style={{ fontWeight: 500 }}>
+          Residences{university ? ` at ${university.name}` : ""}
+        </Link>
         <span aria-hidden="true" className="muted">/</span>
         <span className="muted">{p?.name ?? "…"}</span>
       </nav>
@@ -111,11 +122,11 @@ export default function ResidencePage() {
             <div className="stack" style={{ ["--gap" as string]: "8px" }}>
               <div className="row" style={{ ["--gap" as string]: "10px" }}>
                 <h1 style={{ fontSize: "clamp(30px, 4vw, 40px)" }}>{p.name}</h1>
-                {p.status !== "active" && <StatusBadge value={p.status} />}
+                {status !== "active" && <StatusBadge value={status} />}
               </div>
               <span className="muted">
                 {p.ownershipType === "owned" ? "On campus" : "Off campus"}
-                {p.campus ? ` · ${p.campus}` : ""} · {p.address} · Run by {manager ?? `${s.current?.name} Housing Office`}
+                {p.campus ? ` · ${p.campus}` : ""} · {p.address} · Run by {manager ?? `${university?.name ?? "the university"} Housing Office`}
               </span>
             </div>
             <div className="row" style={{ ["--gap" as string]: "8px" }}>
@@ -244,12 +255,21 @@ export default function ResidencePage() {
                       </label>
                     ))}
                   </fieldset>
-                  {s.role === "student" ? (
+                  {!s.user ? (
+                    <>
+                      <Link className="btn primary block" href={withNext("/login", here)}>Log in to apply</Link>
+                      <span className="small muted" style={{ textAlign: "center" }}>
+                        New here? <Link href={withNext("/register", here)}>Create a student account</Link>
+                      </span>
+                    </>
+                  ) : s.role === "student" && ownUniversity ? (
                     pick.availableRooms > 0 ? (
                       <Link className="btn primary block" href={`/apply?property=${p.id}&roomType=${pick.id}`}>Apply for this residence</Link>
                     ) : (
                       <button className="btn primary block" disabled>No rooms left</button>
                     )
+                  ) : s.role === "student" ? (
+                    <div className="alert info small">This residence belongs to {university?.name}. You can apply to residences of {s.current?.name}.</div>
                   ) : (
                     <div className="alert info small">Students apply from here. You're signed in as {label(s.role ?? "guest")}.</div>
                   )}

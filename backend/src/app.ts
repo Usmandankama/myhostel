@@ -24,7 +24,7 @@ export const app = new Elysia()
           title: "MyHostel API",
           version: "1.0.0",
           description:
-            "Called only by the Next.js server. Every /v1 route needs `Authorization: Bearer <accessToken>`; every /v1 route except /v1/me also needs `X-University-Id`.",
+            "Called only by the Next.js server. Every /v1 route needs `Authorization: Bearer <accessToken>`; every /v1 route except /v1/me also needs `X-University-Id`. The exceptions are /v1/public/*, for browsing residences without signing in, which need neither.",
         },
         components: {
           securitySchemes: { bearer: { type: "http", scheme: "bearer", bearerFormat: "JWT" } },

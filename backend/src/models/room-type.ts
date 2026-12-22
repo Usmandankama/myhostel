@@ -1,4 +1,4 @@
-import { DataTypes, Model, type CreationOptional, type ForeignKey, type InferAttributes, type InferCreationAttributes } from "sequelize";
+import { DataTypes, Model, type CreationOptional, type ForeignKey, type InferAttributes, type InferCreationAttributes, type NonAttribute } from "sequelize";
 import { sequelize } from "../db/sequelize";
 import type { BillingPeriod } from "./enums";
 import type { University } from "./university";
@@ -17,6 +17,8 @@ export class RoomType extends Model<InferAttributes<RoomType>, InferCreationAttr
   declare description: CreationOptional<string>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
+
+  declare university?: NonAttribute<University>;
 }
 
 RoomType.init(

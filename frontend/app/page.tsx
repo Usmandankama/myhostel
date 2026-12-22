@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Loading } from "@/components/ui";
+import { Loading, Logo } from "@/components/ui";
 import { api } from "@/lib/api";
+import type { ListedProperty, ListedRoomType, PropertyList, RoomTypeList } from "@/lib/listing";
 import { perPeriod, rm } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/use-api";
@@ -28,10 +29,33 @@ const PERKS = [
 export default function Home() {
   const router = useRouter();
   const s = useSession();
-  const signedIn = !!s.current;
-  const props = useApi(() => (signedIn ? api.v1.properties.get({ query: { pageSize: 3 } }) : null), [signedIn]);
-  const cover = props.data?.data.find((p) => p.coverPhotoUrl)?.coverPhotoUrl;
-  const types = useApi(() => (signedIn ? api.v1["room-types"].get({ query: { pageSize: 8, sort: "basePriceSen" } }) : null), [signedIn]);
+  // Staff see their university as staff; students see their own university; visitors see every university
+  const staff = s.isStaff;
+  const university = s.role === "student" ? s.current?.universityId : undefined;
+  const props = useApi<PropertyList>(
+    () =>
+      s.loading
+        ? null
+        : staff
+          ? api.v1.properties.get({ query: { pageSize: 3 } })
+          : api.v1.public.properties.get({ query: { pageSize: 3, university } }),
+    [s.loading, staff, university],
+  );
+  const residences = props.data?.data as ListedProperty[] | undefined;
+  const cover = residences?.find((p) => p.coverPhotoUrl)?.coverPhotoUrl;
+  const types = useApi<RoomTypeList>(
+    () =>
+      s.loading
+        ? null
+        : staff
+          ? api.v1["room-types"].get({ query: { pageSize: 8, sort: "basePriceSen" } })
+          : api.v1.public["room-types"].get({ query: { pageSize: 8, sort: "basePriceSen", university } }),
+    [s.loading, staff, university],
+  );
+  const typeCards = (types.data?.data as ListedRoomType[] | undefined)?.map((t) => ({
+    ...t,
+    university: "university" in t ? t.university : undefined,
+  }));
 
   return (
     <main>
@@ -70,16 +94,18 @@ export default function Home() {
 
       <section className="wrap stack" style={{ paddingTop: 72, ["--gap" as string]: "24px" }}>
         <h2 className="section-title">Browse by room type</h2>
-        {!signedIn ? (
-          <p className="muted">Room types and prices are set by each university. <Link href="/login">Log in</Link> to see yours.</p>
-        ) : types.loading ? (
+        {types.loading ? (
           <Loading />
+        ) : !typeCards?.length ? (
+          <p className="muted">No rooms on offer yet. Room types and prices are set by each university.</p>
         ) : (
           <div className="grid" style={{ ["--min" as string]: "240px" }}>
-            {types.data?.data.map((t) => (
-              <Link key={t.id} href="/search" className="card stack" style={{ textDecoration: "none", color: "var(--ink)", ["--gap" as string]: "10px" }}>
+            {typeCards.map((t) => (
+              <Link key={t.id} href={t.university ? `/search?university=${t.university.id}` : "/search"} className="card stack" style={{ textDecoration: "none", color: "var(--ink)", ["--gap" as string]: "10px" }}>
                 <strong style={{ fontSize: 17 }}>{t.name}</strong>
-                <span className="small muted">Sleeps {t.capacity} · {t.roomCount} rooms</span>
+                <span className="small muted">
+                  {t.university && !university ? `${t.university.name} · ` : ""}Sleeps {t.capacity} · {t.roomCount} rooms
+                </span>
                 <span className="small" style={{ fontWeight: 600 }}>from {rm(t.basePriceSen)} {perPeriod(t.billingPeriod)}</span>
               </Link>
             ))}
@@ -87,7 +113,7 @@ export default function Home() {
         )}
       </section>
 
-      {signedIn && (
+      {(props.loading || !!residences?.length) && (
         <section className="wrap stack" style={{ paddingTop: 72, ["--gap" as string]: "24px" }}>
           <div className="row between">
             <h2 className="section-title">Residences</h2>
@@ -97,7 +123,7 @@ export default function Home() {
             <Loading />
           ) : (
             <div className="grid" style={{ ["--min" as string]: "320px", ["--gap" as string]: "28px" }}>
-              {props.data?.data.map((p) => (
+              {residences?.map((p) => (
                 <Link key={p.id} href={`/residences/${p.id}`} className="stack" style={{ textDecoration: "none", color: "var(--ink)", ["--gap" as string]: "12px" }}>
                   {p.coverPhotoUrl ? <img className="photo" src={p.coverPhotoUrl} alt="" /> : <div className="photo">No photo yet</div>}
                   <div className="row between"><strong style={{ fontSize: 17 }}>{p.name}</strong><span className="small muted">{p.ownershipType === "owned" ? "On campus" : "Off campus"}</span></div>
@@ -143,7 +169,7 @@ export default function Home() {
       </section>
 
       <footer className="wrap row between small muted" style={{ padding: "64px 24px 48px" }}>
-        <strong style={{ fontSize: 20, color: "var(--ink)" }}>Myhostel</strong>
+        <Logo variant="mark" size={56} alt="MyHostel" />
         <span>Test frontend · <a href={API_DOCS_URL}>API docs</a></span>
       </footer>
     </main>
