@@ -52,7 +52,7 @@ function HeaderPanel({ label, className, icon, onOpen, children }: { label: stri
   );
 }
 
-function Notifications() {
+export function Notifications() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [page, setPage] = useState(1);
   const notes = useApi(
@@ -96,7 +96,7 @@ function Notifications() {
               <span>{n.body}</span>
               <span className="row muted" style={{ ["--gap" as string]: "10px" }}>
                 {dateTime(n.createdAt)}
-                {n.link && <a href={n.link} onClick={close}>Open</a>}
+                {n.link && <a href={n.link} onClick={() => openLink(n.link!, close)}>Open</a>}
                 {!n.read && (
                   <button className="link-btn" disabled={marking.busy} onClick={() => marking.run(async () => { await call(api.v1.notifications({ id: n.id }).read.post()); notes.reload(); })}>
                     Mark read
@@ -110,6 +110,12 @@ function Notifications() {
       )}
     </HeaderPanel>
   );
+}
+
+/** A link to a section of the page already open only scrolls, so reload to show what's new there. */
+function openLink(link: string, close: () => void) {
+  close();
+  if (link.includes("#") && new URL(link, window.location.href).pathname === window.location.pathname) setTimeout(() => window.location.reload());
 }
 
 /** Picks the university the app is showing. */

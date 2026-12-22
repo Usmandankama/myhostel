@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useSession } from "@/lib/session";
-import { AccountBar, UniversitySelect } from "./account-bar";
+import { AccountBar, Notifications, UniversitySelect } from "./account-bar";
 import { Logo } from "./ui";
 
 export function Header() {
@@ -73,7 +73,7 @@ export function Header() {
             )}
           </div>}
         </div>
-        {stay && <AccountBar />}
+        {stay ? <AccountBar /> : s.isStaff && <div className="header-actions"><Notifications /></div>}
       </div>
     </header>
   );

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Bills, myInvoices } from "@/components/bills";
+import { Repairs } from "@/components/repairs";
 import { Done, ErrorBox, Gate, Loading, StatusBadge } from "@/components/ui";
 import { api, call } from "@/lib/api";
 import { date, dateTime, daysUntil, label, rm, timeLeft } from "@/lib/format";
@@ -83,6 +84,11 @@ function StudentStay({ name, university }: { name: string; university: string })
   const offerList = offers.data?.data ?? [];
   const bookingList = bookings.data?.data ?? [];
   const loaded = !!(applications.data && offers.data && bookings.data);
+
+  // A link to a section, such as #repairs, arrives before the section is there to scroll to
+  useEffect(() => {
+    if (loaded && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [loaded]);
 
   const pending = offerList.filter((o) => o.status === "pending");
   // The room they live in first, then ones they're about to
@@ -209,13 +215,7 @@ function StudentStay({ name, university }: { name: string; university: string })
 
           <Bills invoices={invoices} nextRentOn={live.find((b) => b.status !== "pending_payment")?.nextRentOn} />
 
-          <section id="repairs" className="card stack">
-            <div className="row between">
-              <h2>Repairs</h2>
-              <button className="btn" disabled aria-describedby="repairs-note">Report an issue</button>
-            </div>
-            <p id="repairs-note" className="muted small">Reporting repairs here is coming soon. For now, tell the housing office about anything broken in your room.</p>
-          </section>
+          <Repairs canReport={loaded ? booking?.status === "checked_in" : undefined} />
 
           {past.length + missed.length > 0 && (
             <section className="card stack">

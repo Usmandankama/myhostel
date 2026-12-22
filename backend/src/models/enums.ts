@@ -87,3 +87,17 @@ export const OFFICE_PAYMENT_METHODS = ["cash", "bank_transfer", "card", "cheque"
 /** `test` is a student's pretend online payment, until there's a gateway. */
 export const PAYMENT_METHODS = [...OFFICE_PAYMENT_METHODS, "test"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+// ---------- Repair requests ----------
+
+export const REPAIR_CATEGORIES = ["electrical", "plumbing", "furniture", "appliance", "door_or_window", "internet", "pests", "other"] as const;
+export type RepairCategory = (typeof REPAIR_CATEGORIES)[number];
+
+export const REPAIR_PRIORITIES = ["low", "normal", "urgent"] as const;
+export type RepairPriority = (typeof REPAIR_PRIORITIES)[number];
+
+export const REPAIR_STATUSES = ["reported", "in_progress", "resolved", "cancelled"] as const;
+export type RepairStatus = (typeof REPAIR_STATUSES)[number];
+
+/** Requests the office still has to deal with. */
+export const OPEN_REPAIR_STATUSES = ["reported", "in_progress"] as const satisfies readonly RepairStatus[];

@@ -75,6 +75,7 @@ src/
     ├── properties/   # milestone 2: properties, blocks, room types, rooms, head leases, media
     ├── bookings/     # milestone 3: application windows, applications, offers, bookings; rules.ts says who gets which room
     ├── payments/     # milestone 4: invoices, office payments and rent (rent.ts); service.ts makes every change to money
+    ├── repairs/      # repair requests from students, and the staff updates on them
     └── files/        # POST /v1/uploads, and /storage/* when files are kept on disk
 ```
 
@@ -139,6 +140,17 @@ to refund, which the office does outside the app for now.
 - Checking out stops rent and voids invoices for months that haven't started. Months already started stay owed.
 - `src/jobs.ts` runs `modules/payments/rent.ts` and catches up on anything missed while the API was down. Bookings from
   before rent existed are billed from the month after the migration ran, never for the past.
+
+## Repairs
+
+- A student who is checked in reports a problem with `POST /v1/repairs`. It belongs to their booking, which says the room.
+  The property's managers are notified, or the university's admins if it has none.
+- Staff answer with `POST /v1/repairs/:id/updates`: a note, a status (`in_progress` or `resolved`), a priority, or any of
+  them together. `postedAs` is who the student sees it's from, such as "Technician". The student is notified of notes and
+  status changes, but not of a priority change alone.
+- A request is `reported`, `in_progress`, `resolved` or `cancelled`. Staff can reopen a resolved one; only the student can
+  cancel, while it's still open. Updates are never edited or deleted.
+- Notifications are in the app only; no email is sent.
 
 ## Who fits in a room
 

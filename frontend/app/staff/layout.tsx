@@ -10,6 +10,7 @@ const LINKS = [
   ["/staff/applications", "Applications", true],
   ["/staff/bookings", "Bookings", false],
   ["/staff/invoices", "Invoices", false],
+  ["/staff/repairs", "Repairs", false],
   ["/staff/students", "Students", true],
   ["/staff/members", "Staff", true],
   ["/staff/properties", "Properties", false],

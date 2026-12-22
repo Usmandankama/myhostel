@@ -14,6 +14,8 @@ import { Notification } from "./notification";
 import { Offer } from "./offer";
 import { Payment } from "./payment";
 import { Property } from "./property";
+import { Repair } from "./repair";
+import { RepairUpdate } from "./repair-update";
 import { Room } from "./room";
 import { RoomType } from "./room-type";
 import { StudentProfile } from "./student-profile";
@@ -100,6 +102,15 @@ Payment.belongsTo(Invoice, { foreignKey: "invoiceId", as: "invoice" });
 Payment.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Payment.belongsTo(User, { foreignKey: "recordedById", as: "recordedBy" });
 
+// ---------- Repair requests ----------
+
+Repair.belongsTo(Booking, { foreignKey: "bookingId", as: "booking" });
+Repair.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Repair.hasMany(RepairUpdate, { foreignKey: "repairId", as: "updates" });
+RepairUpdate.belongsTo(Repair, { foreignKey: "repairId", as: "repair" });
+RepairUpdate.belongsTo(University, { foreignKey: "universityId", as: "university" });
+RepairUpdate.belongsTo(User, { foreignKey: "authorId", as: "author" });
+
 export {
   Announcement,
   Application,
@@ -116,6 +127,8 @@ export {
   Offer,
   Payment,
   Property,
+  Repair,
+  RepairUpdate,
   Room,
   RoomType,
   StudentProfile,
