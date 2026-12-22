@@ -30,6 +30,10 @@ export type PropertyStatus = (typeof PROPERTY_STATUSES)[number];
 export const OWNERSHIP_TYPES = ["owned", "leased"] as const;
 export type OwnershipType = (typeof OWNERSHIP_TYPES)[number];
 
+/** Kinds of places listed near a property. `metro` is a rapid transit station that names no line. */
+export const NEARBY_KINDS = ["mrt", "lrt", "monorail", "metro", "train", "bus", "university", "grocery"] as const;
+export type NearbyKind = (typeof NEARBY_KINDS)[number];
+
 export const GENDER_RESTRICTIONS = ["male", "female", "mixed"] as const;
 export type GenderRestriction = (typeof GENDER_RESTRICTIONS)[number];
 

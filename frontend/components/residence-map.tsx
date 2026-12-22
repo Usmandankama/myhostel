@@ -2,6 +2,7 @@
 import "leaflet/dist/leaflet.css";
 import type { Map as LeafletMap, Marker } from "leaflet";
 import { useEffect, useRef } from "react";
+import { distance, nearbyGroup, type NearbyPlace } from "@/components/nearby";
 
 export interface MapPin {
   id: string;
@@ -18,13 +19,15 @@ const median = (xs: number[]) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.
 /**
  * OpenStreetMap with a dot per residence; hover a dot for its name, click it for a link.
  * `highlight` marks one residence (and shows its name) without rebuilding the map.
+ * `nearby` adds smaller dots for places around it; they don't change what the map zooms to.
  */
-export function ResidenceMap({ pins, height = 420, zoom = 15, highlight }: { pins: MapPin[]; height?: number | string; zoom?: number; highlight?: string }) {
+export function ResidenceMap({ pins, nearby = [], height = 420, zoom = 15, highlight }: { pins: MapPin[]; nearby?: NearbyPlace[]; height?: number | string; zoom?: number; highlight?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
   const placed = pins.filter((p) => p.lat !== null && p.lng !== null);
   const pinsKey = placed.map((p) => `${p.id}:${p.lat},${p.lng}`).join("|");
+  const nearbyKey = nearby.map((p) => `${p.kind}:${p.lat},${p.lng}`).join("|");
   const single = placed.length === 1;
 
   // Build the map and its markers when the set of residences changes
@@ -62,6 +65,16 @@ export function ResidenceMap({ pins, height = 420, zoom = 15, highlight }: { pin
         if (near(p)) bounds.extend([p.lat!, p.lng!]);
       }
 
+      for (const p of nearby) {
+        L.marker([p.lat, p.lng], {
+          icon: L.divIcon({ className: "", html: `<span class="near-dot ${nearbyGroup(p.kind)}"></span>`, iconSize: [14, 14], iconAnchor: [7, 7] }),
+          alt: p.name,
+          zIndexOffset: -500,
+        })
+          .addTo(m)
+          .bindTooltip(`${escape(p.name)} · ${distance(p.distanceM)}`, { direction: "top", offset: [0, -8], className: "map-tip" });
+      }
+
       const inView = placed.filter(near).length;
       if (inView === 1) m.setView(bounds.getCenter(), zoom);
       else if (inView > 1) m.fitBounds(bounds, { padding: [56, 56], maxZoom: zoom });
@@ -72,7 +85,7 @@ export function ResidenceMap({ pins, height = 420, zoom = 15, highlight }: { pin
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pinsKey]);
+  }, [pinsKey, nearbyKey]);
 
   // Restyle on hover without touching the view
   function paint(on: string | undefined) {

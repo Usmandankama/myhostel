@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { Facilities } from "@/components/facilities";
 import { ResidenceMap } from "@/components/residence-map";
 import { SearchBar } from "@/components/search-bar";
 import { ErrorBox, Loading, Pager, StatusBadge } from "@/components/ui";
@@ -79,7 +80,7 @@ function Results() {
       />
 
       <div className="row between" style={{ ["--gap" as string]: "12px" }}>
-        <h1 style={{ fontSize: 30 }}>
+        <h1 style={{ fontSize: "clamp(24px, 4vw, 30px)", lineHeight: 1.2 }}>
           {list.data ? `${list.data.page.total} residence${list.data.page.total === 1 ? "" : "s"}` : "Residences"}
           {uniName ? ` at ${uniName}` : university ? "" : " at all universities"}
         </h1>
@@ -87,7 +88,7 @@ function Results() {
           {!staff && (universities.data?.data.length ?? 0) > 1 && (
             <label className="small row" style={{ ["--gap" as string]: "8px", fontWeight: 600 }}>
               University
-              <select className="input sm" style={{ width: "auto" }} value={university || "all"} onChange={(e) => set("university", e.target.value)}>
+              <select className="input sm" style={{ width: "auto", maxWidth: "100%" }} value={university || "all"} onChange={(e) => set("university", e.target.value)}>
                 <option value="all">All universities</option>
                 {universities.data?.data.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
               </select>
@@ -102,7 +103,7 @@ function Results() {
           )}
           <label className="small row" style={{ ["--gap" as string]: "8px", fontWeight: 600 }}>
             Sort
-            <select className="input sm" style={{ width: "auto" }} value={sort} onChange={(e) => set("sort", e.target.value)}>
+            <select className="input sm" style={{ width: "auto", maxWidth: "100%" }} value={sort} onChange={(e) => set("sort", e.target.value)}>
               <option value="name">Name A–Z</option>
               <option value="-name">Name Z–A</option>
               <option value="-createdAt">Newest</option>
@@ -122,10 +123,10 @@ function Results() {
       <div className="search-layout">
       <div className="stack" style={{ ["--gap" as string]: "16px" }}>
       {results?.map((p) => (
-        <article key={p.id} className="card" onMouseEnter={() => setHovered(p.id)} onMouseLeave={() => setHovered(undefined)}
-          style={{ display: "grid", gridTemplateColumns: "minmax(0, 240px) 1fr", gap: 20, padding: 14, borderColor: hovered === p.id ? "var(--accent)" : undefined }}>
+        <article key={p.id} className="card result" onMouseEnter={() => setHovered(p.id)} onMouseLeave={() => setHovered(undefined)}
+          style={{ borderColor: hovered === p.id ? "var(--accent)" : undefined }}>
           {p.coverPhotoUrl ? <img className="photo" src={p.coverPhotoUrl} alt="" /> : <div className="photo">No photo yet</div>}
-          <div className="stack" style={{ ["--gap" as string]: "10px", padding: "8px 8px 8px 0" }}>
+          <div className="stack" style={{ ["--gap" as string]: "10px", padding: 8 }}>
             <span className="small muted">
               {!university && p.universityName ? `${p.universityName} · ` : ""}
               {p.ownershipType === "owned" ? "On campus" : "Off campus · head-leased"}
@@ -133,10 +134,8 @@ function Results() {
             </span>
             <Link href={`/residences/${p.id}`} style={{ fontSize: 21, fontWeight: 700, color: "var(--ink)", textDecoration: "none" }}>{p.name}</Link>
             <span className="small muted">{p.address}</span>
-            <div className="row" style={{ ["--gap" as string]: "6px" }}>
-              {p.status !== "active" && <StatusBadge value={p.status} />}
-              {p.amenities.map((a) => <span key={a} className="badge">{a}</span>)}
-            </div>
+            {p.status !== "active" && <div><StatusBadge value={p.status} /></div>}
+            <Facilities items={p.amenities} max={6} />
             {p.managerName && <span className="small muted">Managed by {p.managerName}</span>}
             <div><Link className="btn primary sm" href={`/residences/${p.id}`}>View rooms</Link></div>
           </div>
@@ -146,7 +145,7 @@ function Results() {
       </div>
       <aside aria-label="Map">
         <ResidenceMap
-          height="calc(100vh - 140px)"
+          height="var(--map-h)"
           zoom={14}
           highlight={hovered}
           pins={results?.map((p) => ({ id: p.id, lat: p.lat, lng: p.lng, label: p.name, sub: p.address, href: `/residences/${p.id}` })) ?? []}

@@ -32,10 +32,10 @@ export default function AuditPage() {
           setPage(1);
         }}
       >
-        <input className="input" style={{ width: 160 }} name="entityType" placeholder="Entity, e.g. room" />
-        <input className="input" style={{ width: 200 }} name="action" placeholder="Action, e.g. room.update" />
-        <input className="input" style={{ width: 160 }} name="from" type="date" aria-label="From" />
-        <input className="input" style={{ width: 160 }} name="to" type="date" aria-label="To" />
+        <input className="input fixed" style={{ ["--w" as string]: "160px" }} name="entityType" placeholder="Entity, e.g. room" />
+        <input className="input fixed" style={{ ["--w" as string]: "200px" }} name="action" placeholder="Action, e.g. room.update" />
+        <input className="input fixed" style={{ ["--w" as string]: "160px" }} name="from" type="date" aria-label="From" />
+        <input className="input fixed" style={{ ["--w" as string]: "160px" }} name="to" type="date" aria-label="To" />
         <button className="btn sm">Filter</button>
       </form>
       <ErrorBox error={list.error} />
@@ -46,16 +46,16 @@ export default function AuditPage() {
             {list.data?.data.map((a) => (
               <tr key={a.id}>
                 <td className="small" style={{ whiteSpace: "nowrap" }}>{dateTime(a.createdAt)}</td>
-                <td>{(a.actor as { name?: string } | null)?.name ?? "system"}</td>
-                <td><code>{a.action}</code></td>
-                <td className="small">{a.entityType}<div className="mono muted">{a.entityId?.slice(0, 8)}</div></td>
-                <td>
+                <td data-label="Who">{(a.actor as { name?: string } | null)?.name ?? "system"}</td>
+                <td data-label="Action"><code>{a.action}</code></td>
+                <td data-label="Entity" className="small">{a.entityType}<div className="mono muted">{a.entityId?.slice(0, 8)}</div></td>
+                <td data-label="Changes">
                   <details>
                     <summary className="small">{Object.keys(a.changes ?? {}).length} field(s)</summary>
                     <pre className="json">{JSON.stringify(a.changes, null, 2)}</pre>
                   </details>
                 </td>
-                <td className="small muted">{a.ip ?? "—"}<div title={a.userAgent ?? ""} style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.userAgent}</div></td>
+                <td data-label="From" className="small muted">{a.ip ?? "—"}<div title={a.userAgent ?? ""} style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.userAgent}</div></td>
               </tr>
             ))}
           </tbody>

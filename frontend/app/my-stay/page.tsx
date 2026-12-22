@@ -60,7 +60,7 @@ export default function MyStayPage() {
   return (
     <main className="wrap page stack" style={{ ["--gap" as string]: "28px" }}>
       <div className="stack" style={{ ["--gap" as string]: "6px" }}>
-        <h1 style={{ fontSize: 40 }}>Hi {s.user.name.split(" ")[0]}</h1>
+        <h1 style={{ fontSize: "clamp(30px, 5vw, 40px)", lineHeight: 1.15 }}>Hi {s.user.name.split(" ")[0]}</h1>
         <p className="muted">
           {uni.data?.data.name ?? s.current?.name} · {s.role?.replace(/_/g, " ")} · timezone {uni.data?.data.timezone ?? s.current?.timezone}
         </p>
@@ -79,7 +79,7 @@ export default function MyStayPage() {
         <div className="alert info">Your student profile is empty. <Link href="/apply">Fill it in</Link> so the housing office can verify you.</div>
       )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 380px", gap: 32, alignItems: "start" }}>
+      <div className="split" style={{ ["--aside" as string]: "380px", ["--split-gap" as string]: "32px" }}>
         <div className="stack" style={{ ["--gap" as string]: "24px" }}>
           {isStudent && (
             <section className="card stack">

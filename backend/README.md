@@ -90,6 +90,10 @@ src/
 - Files: `POST /v1/uploads` issues a key and a signed URL; the browser `PUT`s the file there. A request that refers to
   a file sends the key, checked with `claimUpload()` from `src/lib/uploads.ts`; responses return short-lived `…Url` links
   made with `fileUrl()` from `src/lib/storage.ts`, never the bucket address.
+- 360° tours: a `panorama` is an image twice as wide as it is high. `PUT /v1/media/:id/links` sets the arrows from one
+  to others of the same property, room type or room; public and signed-in property pages return them, with the panoramas
+  of each room type on offer. The website draws them with WebGL, so an S3 bucket's CORS rules must allow `GET` (as well
+  as `PUT`) from `WEB_URL`.
 - Properties, blocks, room types and rooms are never deleted: give them a status instead.
 - A rule that blocks an action returns 409 with a code naming it, such as `ROOM_UNAVAILABLE` or `GENDER_MISMATCH`.
   Each route's `/openapi` description lists the codes it can return.

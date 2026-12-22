@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@elysiajs/eden": "1.4.9",
+    "@photo-sphere-viewer/core": "5.15.1",
+    "@photo-sphere-viewer/markers-plugin": "5.15.1",
     "elysia": "1.4.32",
     "leaflet": "^1.9",
     "next": "16.5.3",

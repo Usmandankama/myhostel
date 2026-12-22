@@ -1,7 +1,8 @@
 import { Op, QueryTypes, UniqueConstraintError, type Transaction } from "sequelize";
 import { sequelize } from "../../db/sequelize";
 import { badRequest, forbidden, notFound } from "../../lib/errors";
-import { Block, Media, Membership, Property, RoomType, User, STAFF_ROLES, type MediaOwnerType } from "../../models";
+import { Block, Media, MediaLink, Membership, Property, RoomType, User, STAFF_ROLES, type MediaOwnerType } from "../../models";
+import { toMedia } from "./schemas";
 
 // Lookups and access rules shared by the property, block, room and media routes.
 
@@ -47,6 +48,7 @@ export async function mediaByOwner(ownerType: MediaOwnerType, ownerIds: string[]
   if (!ownerIds.length) return byOwner;
   const rows = await Media.findAll({
     where: { ownerType, ownerId: { [Op.in]: ownerIds } },
+    include: [{ model: MediaLink, as: "links" }],
     order: [
       ["sortOrder", "ASC"],
       ["createdAt", "ASC"],
@@ -69,7 +71,7 @@ export async function roomCounts(by: "blockId" | "roomTypeId", ids: string[]) {
   return counts;
 }
 
-/** Room types with rooms in a property, with their price range there. Blocked rooms don't count. */
+/** Room types with rooms in a property, with their price range there and 360° photos. Blocked rooms don't count. */
 export async function offeredRoomTypes(propertyId: string) {
   const rows = await sequelize.query<{
     id: string;
@@ -94,6 +96,7 @@ export async function offeredRoomTypes(propertyId: string) {
       ORDER BY rt.name`,
     { replacements: { propertyId }, type: QueryTypes.SELECT },
   );
+  const media = await mediaByOwner("room_type", rows.map((r) => r.id));
   return rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -103,6 +106,7 @@ export async function offeredRoomTypes(propertyId: string) {
     priceToSen: Number(r.price_to),
     rooms: Number(r.rooms),
     availableRooms: Number(r.available),
+    panoramas: (media.get(r.id) ?? []).filter((m) => m.kind === "panorama").map(toMedia),
   }));
 }
 

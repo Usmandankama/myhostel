@@ -6,6 +6,7 @@ import {
   GENDER_RESTRICTIONS,
   MEDIA_KINDS,
   MEDIA_OWNER_TYPES,
+  NEARBY_KINDS,
   OWNERSHIP_TYPES,
   PROPERTY_STATUSES,
   ROOM_STATUSES,
@@ -34,6 +35,16 @@ export const cleanAmenities = (list: string[]) => [...new Set(list.map((a) => a.
 
 // ---------- Media ----------
 
+/** An arrow in a panorama that leads to another one. */
+export const TourLinkSchema = t.Object({
+  /** The panorama it leads to. */
+  toId: Uuid,
+  /** Degrees from the panorama's centre, positive to the right. */
+  yaw: t.Number({ minimum: -180, maximum: 180 }),
+  /** Degrees from the horizon, positive upwards. */
+  pitch: t.Number({ minimum: -90, maximum: 90 }),
+});
+
 export const MediaSchema = t.Object({
   id: Uuid,
   ownerType: MediaOwnerTypeSchema,
@@ -41,19 +52,26 @@ export const MediaSchema = t.Object({
   kind: MediaKindSchema,
   /** Short-lived link to the file. */
   url: t.String(),
+  /** A smaller copy of a large panorama, for phones; null when there's none. */
+  smallUrl: t.Nullable(t.String()),
   caption: t.String(),
   sortOrder: t.Integer(),
+  /** Arrows to other panoramas; always empty for photos and videos. */
+  links: t.Array(TourLinkSchema),
   createdAt: DateTime,
 });
 
+/** Needs `links` loaded. */
 export const toMedia = (m: Media): Static<typeof MediaSchema> => ({
   id: m.id,
   ownerType: m.ownerType,
   ownerId: m.ownerId,
   kind: m.kind,
   url: fileUrl(m.storageKey)!,
+  smallUrl: fileUrl(m.smallStorageKey),
   caption: m.caption,
   sortOrder: m.sortOrder,
+  links: (m.links ?? []).map((l) => ({ toId: l.toMediaId, yaw: l.yaw, pitch: l.pitch })),
   createdAt: iso(m.createdAt),
 });
 
@@ -97,6 +115,30 @@ export const toProperty = (p: Property, media: Media[] = []): Static<typeof Prop
   updatedAt: iso(p.updatedAt),
 });
 
+// ---------- Nearby places ----------
+
+export const NearbyPlaceSchema = t.Object({
+  kind: oneOf(NEARBY_KINDS),
+  name: t.String(),
+  lat: t.Number(),
+  lng: t.Number(),
+  /** In a straight line, not by road. */
+  distanceM: t.Integer(),
+});
+
+/** Only on a single property, not in lists. */
+export const NearbyFields = t.Object({
+  /** Stations, bus stops, universities and groceries, nearest first. From OpenStreetMap. */
+  nearby: t.Array(NearbyPlaceSchema),
+  /** When staff last looked them up; null if never for these coordinates. */
+  nearbyUpdatedAt: t.Nullable(DateTime),
+});
+
+export const toNearby = (p: Property): Static<typeof NearbyFields> => ({
+  nearby: p.nearby,
+  nearbyUpdatedAt: p.nearbyUpdatedAt ? iso(p.nearbyUpdatedAt) : null,
+});
+
 // ---------- Blocks ----------
 
 export const BlockSchema = t.Object({
@@ -129,10 +171,13 @@ export const OfferedRoomTypeSchema = t.Object({
   priceToSen: t.Integer(),
   rooms: t.Integer(),
   availableRooms: t.Integer(),
+  /** 360° photos of a room of this type, joined by their `links`. */
+  panoramas: t.Array(MediaSchema),
 });
 
 export const PropertyDetailSchema = t.Composite([
   PropertySchema,
+  NearbyFields,
   t.Object({
     blocks: t.Array(BlockSchema),
     /** Room types with rooms in this property, for listings and application preferences. */

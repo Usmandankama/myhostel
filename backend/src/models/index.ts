@@ -8,6 +8,7 @@ import { Booking } from "./booking";
 import { HeadLease } from "./head-lease";
 import { Invoice } from "./invoice";
 import { Media } from "./media";
+import { MediaLink } from "./media-link";
 import { Membership } from "./membership";
 import { Notification } from "./notification";
 import { Offer } from "./offer";
@@ -63,6 +64,9 @@ Room.belongsTo(University, { foreignKey: "universityId", as: "university" });
 HeadLease.belongsTo(University, { foreignKey: "universityId", as: "university" });
 RoomType.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Media.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Media.hasMany(MediaLink, { foreignKey: "fromMediaId", as: "links" });
+MediaLink.belongsTo(Media, { foreignKey: "fromMediaId", as: "from" });
+MediaLink.belongsTo(Media, { foreignKey: "toMediaId", as: "to" });
 Upload.belongsTo(University, { foreignKey: "universityId", as: "university" });
 
 // ---------- Applications and bookings ----------
@@ -105,6 +109,7 @@ export {
   HeadLease,
   Invoice,
   Media,
+  MediaLink,
   Membership,
   Notification,
   Offer,
@@ -120,4 +125,5 @@ export {
 };
 export * from "./enums";
 export type { Preference } from "./application";
+export type { NearbyPlace } from "./property";
 export type { InvoiceItem } from "./invoice";

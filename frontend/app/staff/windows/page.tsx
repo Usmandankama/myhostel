@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Done, ErrorBox, Field, Gate, Loading, StatusBadge } from "@/components/ui";
 import { api, call } from "@/lib/api";
 import { date, dateTime, formValues, rm, toSen } from "@/lib/format";
@@ -66,6 +66,9 @@ export default function WindowsPage() {
 
   if (!s.isAdmin) return <Gate need="admin" />;
   const windows = list.data?.data ?? [];
+  // The form opens above the list, out of sight when Edit was pressed further down
+  const editor = useRef<HTMLElement>(null);
+  useEffect(() => { editor.current?.scrollIntoView({ block: "nearest" }); }, [editing]);
   const current = windows.find((w) => w.id === editing);
 
   return (
@@ -81,7 +84,7 @@ export default function WindowsPage() {
       <Done message={act.done ?? save.done} />
 
       {editing && (
-        <section className="card stack">
+        <section className="card stack" ref={editor}>
           <div className="row between">
             <h2 style={{ fontSize: 20 }}>{editing === "new" ? "New application window" : `Edit ${current?.name}`}</h2>
             <button className="btn sm" onClick={() => setEditing(undefined)}>Close</button>
@@ -112,11 +115,11 @@ export default function WindowsPage() {
             {windows.map((w) => (
               <tr key={w.id}>
                 <td><strong>{w.name}</strong>{w.acceptingApplications && <div className="small muted">taking applications</div>}</td>
-                <td className="small">{dateTime(w.opensAt)} to<br />{dateTime(w.closesAt)}</td>
-                <td className="small">{date(w.tenancyStart)} to<br />{date(w.tenancyEnd)}</td>
-                <td className="small">{rm(w.depositSen)} · {rm(w.reservationFeeSen)}</td>
-                <td className="small">{w.offerExpiryHours} h · {w.paymentDueDays} d</td>
-                <td><StatusBadge value={w.status} /></td>
+                <td data-label="Applications" className="small">{dateTime(w.opensAt)} to<br />{dateTime(w.closesAt)}</td>
+                <td data-label="Tenancy" className="small">{date(w.tenancyStart)} to<br />{date(w.tenancyEnd)}</td>
+                <td data-label="Deposit · fee" className="small">{rm(w.depositSen)} · {rm(w.reservationFeeSen)}</td>
+                <td data-label="To accept · to pay" className="small">{w.offerExpiryHours} h · {w.paymentDueDays} d</td>
+                <td data-label="Status"><StatusBadge value={w.status} /></td>
                 <td>
                   <div className="row" style={{ ["--gap" as string]: "6px", flexWrap: "nowrap" }}>
                     <button className="btn sm" onClick={() => setEditing(w.id)}>Edit</button>

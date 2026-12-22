@@ -88,15 +88,15 @@ function Rooms() {
                         });
                       }}
                     >
-                      <input className="input" name="number" defaultValue={r.number} style={{ width: 100 }} aria-label="Number" />
-                      <input className="input" name="floor" type="number" defaultValue={r.floor} style={{ width: 80 }} aria-label="Floor" />
-                      <select className="input" name="roomTypeId" defaultValue={r.roomType.id} style={{ width: "auto" }} aria-label="Room type">
+                      <input className="input fixed" name="number" defaultValue={r.number} style={{ ["--w" as string]: "100px" }} aria-label="Number" />
+                      <input className="input fixed" name="floor" type="number" defaultValue={r.floor} style={{ ["--w" as string]: "80px" }} aria-label="Floor" />
+                      <select className="input fixed" name="roomTypeId" defaultValue={r.roomType.id} aria-label="Room type">
                         {typeOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                       </select>
-                      <select className="input" name="status" defaultValue={r.status} style={{ width: "auto" }} aria-label="Status">
+                      <select className="input fixed" name="status" defaultValue={r.status} aria-label="Status">
                         {STATUSES.map((x) => <option key={x}>{x}</option>)}
                       </select>
-                      <input className="input" name="priceOverride" type="number" step="0.01" placeholder="Price override (RM)" defaultValue={r.priceOverrideSen !== null ? r.priceOverrideSen / 100 : ""} style={{ width: 180 }} />
+                      <input className="input fixed" name="priceOverride" type="number" step="0.01" placeholder="Price override (RM)" defaultValue={r.priceOverrideSen !== null ? r.priceOverrideSen / 100 : ""} style={{ ["--w" as string]: "180px" }} />
                       <button className="btn primary sm" disabled={row.busy}>Save</button>
                       <button type="button" className="btn sm" onClick={() => setEditing(undefined)}>Cancel</button>
                     </form>
@@ -105,11 +105,11 @@ function Rooms() {
               ) : (
                 <tr key={r.id}>
                   <td><strong>{r.number}</strong></td>
-                  <td>{r.property.name} · {r.block.name} <span className="small muted">({r.block.genderRestriction})</span></td>
-                  <td>{r.roomType.name}</td>
-                  <td>{r.floor}</td>
-                  <td>{rm(r.priceSen)}{r.priceOverrideSen !== null && <span className="badge accent" style={{ marginLeft: 6 }}>override</span>}</td>
-                  <td><StatusBadge value={r.status} /></td>
+                  <td data-label="Property · block">{r.property.name} · {r.block.name} <span className="small muted">({r.block.genderRestriction})</span></td>
+                  <td data-label="Type">{r.roomType.name}</td>
+                  <td data-label="Floor">{r.floor}</td>
+                  <td data-label="Price">{rm(r.priceSen)}{r.priceOverrideSen !== null && <span className="badge accent" style={{ marginLeft: 6 }}>override</span>}</td>
+                  <td data-label="Status"><StatusBadge value={r.status} /></td>
                   <td><button className="btn sm" onClick={() => setEditing(r.id)}>Edit</button></td>
                 </tr>
               ),

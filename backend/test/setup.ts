@@ -9,6 +9,8 @@ process.env.NODE_ENV = "test";
 // Files go to a throwaway folder on disk, never to a real bucket
 process.env.S3_BUCKET = "";
 process.env.PUBLIC_API_URL = "http://localhost";
+// Tests stand in for the map service; one that forgets to must fail, not reach the real one
+process.env.OVERPASS_URL = "http://overpass.invalid/";
 const base = process.env.DATABASE_URL;
 if (!base && !process.env.TEST_DATABASE_URL) throw new Error("Set DATABASE_URL or TEST_DATABASE_URL to run the tests.");
 

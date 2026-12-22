@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Facilities } from "@/components/facilities";
 import { Loading, Logo } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { ListedProperty, ListedRoomType, PropertyList, RoomTypeList } from "@/lib/listing";
@@ -62,10 +63,10 @@ export default function Home() {
       <section className="wrap hero">
         <div className="stack" style={{ ["--gap" as string]: "24px" }}>
           <div><span className="badge accent">{s.current ? `${s.current.name} student housing` : "Applications open soon"}</span></div>
-          <h1 style={{ fontSize: "clamp(40px, 5.4vw, 64px)", lineHeight: 1.04, letterSpacing: "-0.03em", textWrap: "balance" }}>
+          <h1 style={{ fontSize: "clamp(36px, 5.4vw, 64px)", lineHeight: 1.04, letterSpacing: "-0.03em", textWrap: "balance" }}>
             Your room near campus, sorted before semester starts.
           </h1>
-          <p style={{ fontSize: 19, lineHeight: 1.6, color: "var(--ink-2)", maxWidth: 540 }}>
+          <p style={{ fontSize: "clamp(17px, 2vw, 19px)", lineHeight: 1.6, color: "var(--ink-2)", maxWidth: 540 }}>
             Browse university-approved residences, apply once for the intake, then accept your offer, sign your contract and pay — all in one place.
           </p>
         </div>
@@ -128,6 +129,7 @@ export default function Home() {
                   {p.coverPhotoUrl ? <img className="photo" src={p.coverPhotoUrl} alt="" /> : <div className="photo">No photo yet</div>}
                   <div className="row between"><strong style={{ fontSize: 17 }}>{p.name}</strong><span className="small muted">{p.ownershipType === "owned" ? "On campus" : "Off campus"}</span></div>
                   <span className="small muted">{p.address}</span>
+                  <Facilities items={p.amenities} />
                 </Link>
               ))}
             </div>
@@ -168,7 +170,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="wrap row between small muted" style={{ padding: "64px 24px 48px" }}>
+      <footer className="wrap row between small muted" style={{ paddingTop: 64, paddingBottom: 48 }}>
         <Logo variant="mark" size={56} alt="MyHostel" />
         <span>Test frontend · <a href={API_DOCS_URL}>API docs</a></span>
       </footer>

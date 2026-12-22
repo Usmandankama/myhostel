@@ -29,7 +29,7 @@ function Detail({ id, onChanged, onClose }: { id: string; onChanged: () => void;
   };
 
   return (
-    <aside className="card stack" style={{ position: "sticky", top: 90 }}>
+    <aside className="card stack pin drawer">
       <div className="row between"><strong>Application</strong><button className="btn sm" onClick={onClose}>Close</button></div>
       <ErrorBox error={one.error} />
       {one.loading && !a && <Loading />}
@@ -147,10 +147,10 @@ function Applications() {
     <>
       <div className="row between">
         <h1 className="section-title">Applications</h1>
-        <input className="input" style={{ width: 240 }} placeholder="Search name, email, matric" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
+        <input className="input fixed" style={{ ["--w" as string]: "240px" }} placeholder="Search name, email, matric" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
       </div>
       <div className="row" style={{ ["--gap" as string]: "8px" }}>
-        <div style={{ minWidth: 240 }}>
+        <div className="fixed" style={{ ["--w" as string]: "240px" }}>
           <Select label="Window" name="windowId" value={windowId} onChange={(v) => { setWindowId(v); setPage(1); }} empty="All windows"
             options={windows.data?.data.map((w) => ({ value: w.id, label: w.name })) ?? []} />
         </div>
@@ -161,7 +161,7 @@ function Applications() {
         ))}
       </div>
       <ErrorBox error={list.error ?? windows.error} />
-      <div style={{ display: "grid", gridTemplateColumns: selected ? "minmax(0, 1fr) 400px" : "1fr", gap: 20, alignItems: "start" }}>
+      <div className={selected ? "split drawer-split" : undefined} style={{ ["--aside" as string]: "400px" }}>
         <div className="stack">
           <div className="table-box">
             <table className="t">
@@ -170,11 +170,11 @@ function Applications() {
                 {list.data?.data.map((a) => (
                   <tr key={a.id} className={`clickable ${selected === a.id ? "selected" : ""}`} onClick={() => setSelected(a.id)}>
                     <td>{a.student.name} {!a.student.verified && <span className="badge warn">not verified</span>}</td>
-                    <td>{a.student.matricNumber ?? "—"}</td>
-                    <td>{a.window.name}</td>
-                    <td className="small">{a.preferences[0] ? `${a.preferences[0].property.name} · ${a.preferences[0].roomType.name}` : "—"}</td>
-                    <td className="small">{dateTime(a.submittedAt)}</td>
-                    <td><StatusBadge value={a.status} /></td>
+                    <td data-label="Matric">{a.student.matricNumber ?? "—"}</td>
+                    <td data-label="Window">{a.window.name}</td>
+                    <td data-label="1st choice" className="small">{a.preferences[0] ? `${a.preferences[0].property.name} · ${a.preferences[0].roomType.name}` : "—"}</td>
+                    <td data-label="Submitted" className="small">{dateTime(a.submittedAt)}</td>
+                    <td data-label="Status"><StatusBadge value={a.status} /></td>
                   </tr>
                 ))}
                 {!list.loading && list.data?.data.length === 0 && <tr><td colSpan={6} className="muted">No applications here.</td></tr>}

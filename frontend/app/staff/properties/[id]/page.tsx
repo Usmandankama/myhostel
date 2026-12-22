@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { MediaManager } from "@/components/media-manager";
+import { NearbyList } from "@/components/nearby";
 import { PropertyFields, propertyBody } from "@/components/property-form";
 import { Done, ErrorBox, Field, Loading, StatusBadge } from "@/components/ui";
 import { api, call } from "@/lib/api";
@@ -21,6 +22,7 @@ export default function PropertyDetail() {
   const edit = useAction();
   const blocks = useAction();
   const lease = useAction();
+  const nearby = useAction();
   const [editingBlock, setEditingBlock] = useState<string>();
   const p = res.data?.data;
 
@@ -74,6 +76,37 @@ export default function PropertyDetail() {
       )}
 
       <section className="card stack">
+        <h2 style={{ fontSize: 20 }}>Nearby places</h2>
+        <p className="small muted">
+          {p.lat === null || p.lng === null
+            ? "Add the latitude and longitude under Details to find stations, universities and groceries around this residence."
+            : p.nearbyUpdatedAt
+              ? `Students see these on the residence page. Last looked up ${date(p.nearbyUpdatedAt)}.`
+              : "Not looked up yet, so students don't see any. This finds stations, bus stops, universities and groceries around the saved coordinates."}
+        </p>
+        {p.nearbyUpdatedAt && <NearbyList places={p.nearby} />}
+        <ErrorBox error={nearby.error} />
+        <Done message={nearby.done} />
+        {s.isAdmin && p.lat !== null && p.lng !== null && (
+          <div>
+            <button
+              className="btn sm"
+              disabled={nearby.busy}
+              onClick={() =>
+                nearby.run(async () => {
+                  const { data } = await call(api.v1.properties({ id }).nearby.post());
+                  res.reload();
+                  return `Found ${data.nearby.length} places.`;
+                })
+              }
+            >
+              {nearby.busy ? "Looking…" : p.nearbyUpdatedAt ? "Look again" : "Find nearby places"}
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="card stack">
         <h2 style={{ fontSize: 20 }}>Blocks</h2>
         <div className="table-box">
           <table className="t">
@@ -96,8 +129,8 @@ export default function PropertyDetail() {
                           });
                         }}
                       >
-                        <input className="input" name="name" defaultValue={b.name} style={{ width: 200 }} />
-                        <select className="input" name="genderRestriction" defaultValue={b.genderRestriction} style={{ width: "auto" }}>
+                        <input className="input fixed" name="name" defaultValue={b.name} style={{ ["--w" as string]: "200px" }} />
+                        <select className="input fixed" name="genderRestriction" defaultValue={b.genderRestriction}>
                           <option>mixed</option><option>female</option><option>male</option>
                         </select>
                         <button className="btn primary sm">Save</button>
@@ -107,7 +140,7 @@ export default function PropertyDetail() {
                   </tr>
                 ) : (
                   <tr key={b.id}>
-                    <td>{b.name}</td><td>{b.genderRestriction}</td><td>{b.roomCount}</td>
+                    <td>{b.name}</td><td data-label="Gender">{b.genderRestriction}</td><td data-label="Rooms">{b.roomCount}</td>
                     <td>{s.isAdmin && <button className="btn sm" onClick={() => setEditingBlock(b.id)}>Edit</button>}</td>
                   </tr>
                 ),
@@ -131,8 +164,8 @@ export default function PropertyDetail() {
               });
             }}
           >
-            <input className="input" name="name" placeholder="New block name" required style={{ width: 200 }} />
-            <select className="input" name="genderRestriction" style={{ width: "auto" }}>
+            <input className="input fixed" name="name" placeholder="New block name" required style={{ ["--w" as string]: "200px" }} />
+            <select className="input fixed" name="genderRestriction">
               <option>mixed</option><option>female</option><option>male</option>
             </select>
             <button className="btn primary sm" disabled={blocks.busy}>Add block</button>
@@ -152,8 +185,8 @@ export default function PropertyDetail() {
               <tbody>
                 {leases.data?.data.map((l) => (
                   <tr key={l.id}>
-                    <td>{l.landlordName}</td><td>{l.landlordContact || "—"}</td><td>{date(l.startDate)}</td><td>{date(l.endDate)}</td><td>{rm(l.monthlyRentSen)}</td>
-                    <td>{l.documentUrl ? <a href={l.documentUrl} target="_blank" rel="noreferrer">Open</a> : "—"}</td>
+                    <td>{l.landlordName}</td><td data-label="Contact">{l.landlordContact || "—"}</td><td data-label="From">{date(l.startDate)}</td><td data-label="To">{date(l.endDate)}</td><td data-label="Rent / month">{rm(l.monthlyRentSen)}</td>
+                    <td data-label="Document">{l.documentUrl ? <a href={l.documentUrl} target="_blank" rel="noreferrer">Open</a> : "—"}</td>
                   </tr>
                 ))}
                 {leases.data?.data.length === 0 && <tr><td colSpan={6} className="muted">No head leases.</td></tr>}

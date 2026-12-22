@@ -35,10 +35,11 @@ Run these in `/root/myhostel`:
 - **Restart:** `docker compose restart api web`
 - **Stop / start:** `docker compose down` / `docker compose up -d`. Data and uploads are kept.
 - **Emails the app sends:** https://myhostel.175-145-235-188.sslip.io/mailpit
-- **Load the demo residences and photos again** (safe to repeat; existing ones are skipped):
-  `docker compose exec -e API_URL=http://api:4000 web bun seed-demo.ts`
-- **Start over with fresh demo data:** `docker compose down -v && rm -rf backend/.storage && docker compose up -d`,
-  then load the demo residences again. This wipes everything for everyone.
+- **Demo residences and photos:** loaded on every deploy and every `docker compose up`. Existing ones are skipped;
+  a deleted or renamed one is added again. See what it did with `docker compose logs demo`, or run it again with
+  `docker compose up demo`.
+- **Start over with fresh demo data:** `docker compose down -v && rm -rf backend/.storage && docker compose up -d`.
+  This wipes everything for everyone.
 - **Back up uploads:** they exist only in `/root/myhostel/backend/.storage`.
 
 The containers restart by themselves after a crash, and after a reboot as long as Docker starts on boot
@@ -72,8 +73,7 @@ echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
 ### 2. Start it
 
 ```bash
-docker compose up -d --build
-docker compose exec -e API_URL=http://api:4000 web bun seed-demo.ts   # demo residences and photos
+docker compose up -d --build   # also loads the demo residences and photos
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3100         # should print 200
 ```
 
@@ -94,7 +94,8 @@ and use it in both the Caddy block and `PUBLIC_URL`.
 
 Anyone with the link can sign in as the demo admin, since the login page lists the demo accounts, and
 `/mailpit` shows every email the app sends, including password reset links. Put a password in front of the
-site (the `basic_auth` lines in the Caddy example) before anyone uses real student details.
+site (the `basic_auth` lines in the Caddy example) before anyone uses real student details. Also remove the `demo`
+service from `docker-compose.yml`, or the demo residences keep coming back.
 
 ## Deploy on push (optional)
 

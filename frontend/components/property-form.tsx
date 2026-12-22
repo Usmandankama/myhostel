@@ -41,7 +41,7 @@ export function PropertyFields({ values = {}, error }: { values?: Values; error?
         />
       </div>
       <Field label="Address" name="address" required defaultValue={values.address} error={error} />
-      <Field label="Amenities" name="amenities" defaultValue={values.amenities?.join(", ")} hint="Comma separated, e.g. Wi-Fi, Laundry, Study room" error={error} />
+      <Field label="Amenities" name="amenities" defaultValue={values.amenities?.join(", ")} hint="Comma separated, e.g. Wi-Fi, Air-conditioning, Washing machine. Students see these on the residence cards." error={error} />
       <Field label="Description" name="description" error={error}>
         <textarea name="description" defaultValue={values.description} />
       </Field>

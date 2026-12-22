@@ -1,14 +1,18 @@
 "use client";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { FacilityIcon } from "@/components/facilities";
+import { NearbyList } from "@/components/nearby";
 import { ResidenceMap } from "@/components/residence-map";
+import { TourDialog, TourIcon } from "@/components/tour-dialog";
 import { ErrorBox, Loading, StatusBadge } from "@/components/ui";
-import { api } from "@/lib/api";
+import { api, call } from "@/lib/api";
 import { label, perPeriod, rm } from "@/lib/format";
 import type { PropertyDetail } from "@/lib/listing";
 import { withNext } from "@/lib/next-path";
 import { useSession } from "@/lib/session";
+import { tourGroups, useTour } from "@/lib/tour";
 import { useApi } from "@/lib/use-api";
 
 const GOOD_TO_KNOW = [
@@ -17,14 +21,6 @@ const GOOD_TO_KNOW = [
 ];
 
 type Photo = { id: string; url: string; caption: string };
-
-function Check() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 function Lightbox({ photos, index, onIndex, onClose }: { photos: Photo[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
   const go = (d: number) => onIndex((index + d + photos.length) % photos.length);
@@ -68,6 +64,13 @@ export default function ResidencePage() {
   const [viewing, setViewing] = useState<number>();
   const [saved, setSaved] = useState(false);
   const [shared, setShared] = useState(false);
+
+  const groups = useMemo(() => tourGroups(res.data?.data), [res.data]);
+  const scenes = useMemo(() => groups.flatMap((g) => g.scenes), [groups]);
+  const tour = useTour(scenes, async () => {
+    const fresh = staff ? await call(api.v1.properties({ id }).get()) : await call(api.v1.public.properties({ id }).get());
+    return tourGroups(fresh.data).flatMap((g) => g.scenes);
+  });
 
   useEffect(() => setSaved(localStorage.getItem(`saved:${id}`) === "1"), [id]);
 
@@ -151,12 +154,16 @@ export default function ResidencePage() {
                 Show all {photos.length} photos
               </button>
             )}
+            {scenes[0] && (
+              <button className="btn sm light gallery-tour" onClick={() => tour.go(scenes[0]!.id)}>
+                <TourIcon />
+                360° tour
+              </button>
+            )}
           </div>
-          {p.media.some((m) => m.kind !== "photo") && (
+          {p.media.some((m) => m.kind === "video") && (
             <div className="row">
-              {p.media.filter((m) => m.kind !== "photo").map((m) =>
-                m.kind === "video" ? <video key={m.id} src={m.url} controls style={{ maxWidth: 360, borderRadius: 14 }} /> : <a key={m.id} href={m.url} className="badge">Panorama: {m.caption || "open"}</a>,
-              )}
+              {p.media.filter((m) => m.kind === "video").map((m) => <video key={m.id} src={m.url} controls style={{ width: "100%", maxWidth: 360, borderRadius: 14 }} />)}
             </div>
           )}
 
@@ -186,14 +193,22 @@ export default function ResidencePage() {
                 <h2 className="detail-h">Room types</h2>
                 <div className="table-box">
                   <table className="t rooms">
-                    <thead><tr><th>Room type</th><th>Sleeps</th><th>Available</th><th style={{ textAlign: "right" }}>Price</th></tr></thead>
+                    <thead><tr><th>Room type</th><th>Sleeps</th><th>Available</th><th className="end">Price</th></tr></thead>
                     <tbody>
                       {p.roomTypes.map((t) => (
                         <tr key={t.id} className={`clickable${pick?.id === t.id ? " selected" : ""}`} onClick={() => t.availableRooms > 0 && setPicked(t.id)}>
-                          <th scope="row">{t.name}</th>
-                          <td>{t.capacity === 1 ? "1 person" : `${t.capacity} people`}</td>
-                          <td>{t.availableRooms === 0 ? <span className="badge bad">Full</span> : `${t.availableRooms} of ${t.rooms} rooms`}</td>
-                          <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                          <th scope="row">
+                            {t.name}
+                            {t.panoramas[0] && (
+                              <button className="btn sm" style={{ marginLeft: 10 }} aria-label={`Look around a ${t.name} room in 360°`} onClick={(e) => { e.stopPropagation(); tour.go(t.panoramas[0]!.id); }}>
+                                <TourIcon size={14} />
+                                360°
+                              </button>
+                            )}
+                          </th>
+                          <td data-label="Sleeps">{t.capacity === 1 ? "1 person" : `${t.capacity} people`}</td>
+                          <td data-label="Available">{t.availableRooms === 0 ? <span className="badge bad">Full</span> : `${t.availableRooms} of ${t.rooms} rooms`}</td>
+                          <td data-label="Price" className="end">
                             <strong>{t.priceFromSen === t.priceToSen ? rm(t.priceFromSen) : `${rm(t.priceFromSen)} – ${rm(t.priceToSen)}`}</strong>{" "}
                             <span className="muted small">{perPeriod(t.billingPeriod)}</span>
                           </td>
@@ -209,7 +224,7 @@ export default function ResidencePage() {
                 <section className="stack" style={{ ["--gap" as string]: "16px" }}>
                   <h2 className="detail-h">What's included</h2>
                   <ul className="amenities">
-                    {p.amenities.map((a) => <li key={a}><Check />{a}</li>)}
+                    {p.amenities.map((a) => <li key={a}><FacilityIcon label={a} />{a}</li>)}
                   </ul>
                 </section>
               )}
@@ -233,7 +248,14 @@ export default function ResidencePage() {
                       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4 2h6v6M10 2L3 9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                     </a>
                   </div>
-                  <ResidenceMap height={380} zoom={16} highlight={p.id} pins={[{ id: p.id, lat: p.lat, lng: p.lng, label: p.name, sub: p.address }]} />
+                  <ResidenceMap height="var(--map-h)" zoom={16} highlight={p.id} nearby={p.nearby} pins={[{ id: p.id, lat: p.lat, lng: p.lng, label: p.name, sub: p.address }]} />
+                </section>
+              )}
+
+              {p.lat !== null && p.lng !== null && p.nearbyUpdatedAt && (
+                <section className="stack" id="nearby" style={{ ["--gap" as string]: "16px" }}>
+                  <h2 className="detail-h">What's nearby</h2>
+                  <NearbyList places={p.nearby} from={{ lat: p.lat, lng: p.lng }} />
                 </section>
               )}
             </div>
@@ -289,6 +311,7 @@ export default function ResidencePage() {
           </div>
         </>
       )}
+      {p && tour.current && <TourDialog title={p.name} groups={groups} current={tour.current} onGo={tour.go} onClose={tour.close} />}
       {viewing !== undefined && photos.length > 0 && (
         <Lightbox photos={photos} index={viewing} onIndex={setViewing} onClose={() => setViewing(undefined)} />
       )}

@@ -48,7 +48,7 @@ function Invoice({ id, onChanged }: { id: string; onChanged: () => void }) {
                 if (dueOn && dueOn !== i.dueOn) save("Due date moved. The student has been told.", () => call(api.v1.invoices({ id }).patch({ dueOn })));
               }}
             >
-              <input className="input" style={{ width: 160 }} type="date" name="dueOn" aria-label="Due date" required defaultValue={i.dueOn} />
+              <input className="input fixed" style={{ ["--w" as string]: "160px" }} type="date" name="dueOn" aria-label="Due date" required defaultValue={i.dueOn} />
               <button className="btn sm" disabled={act.busy}>Move</button>
             </form>
           ) : <span>{date(i.dueOn)}</span>}
@@ -121,7 +121,7 @@ function Detail({ id, onChanged, onClose }: { id: string; onChanged: () => void;
     });
 
   return (
-    <aside className="card stack" style={{ position: "sticky", top: 90 }}>
+    <aside className="card stack pin drawer">
       <div className="row between"><strong>Booking</strong><button className="btn sm" onClick={onClose}>Close</button></div>
       <ErrorBox error={one.error} />
       {one.loading && !b && <Loading />}
@@ -196,7 +196,7 @@ function Bookings() {
           <h1 className="section-title">Bookings</h1>
           <span className="small muted">Property managers see their own properties only.</span>
         </div>
-        <input className="input" style={{ width: 260 }} placeholder="Search student or room number" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
+        <input className="input fixed" style={{ ["--w" as string]: "260px" }} placeholder="Search student or room number" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
       </div>
       <div className="row" style={{ ["--gap" as string]: "8px" }}>
         {STATUSES.map((v) => (
@@ -206,7 +206,7 @@ function Bookings() {
         ))}
       </div>
       <ErrorBox error={list.error} />
-      <div style={{ display: "grid", gridTemplateColumns: selected ? "minmax(0, 1fr) 380px" : "1fr", gap: 20, alignItems: "start" }}>
+      <div className={selected ? "split drawer-split" : undefined} style={{ ["--aside" as string]: "380px" }}>
         <div className="stack">
           <div className="table-box">
             <table className="t">
@@ -215,10 +215,10 @@ function Bookings() {
                 {list.data?.data.map((b) => (
                   <tr key={b.id} className={`clickable ${selected === b.id ? "selected" : ""}`} onClick={() => setSelected(b.id)}>
                     <td>{b.student.name}<div className="small muted">{b.student.matricNumber ?? b.student.email}</div></td>
-                    <td>{b.room.number}<div className="small muted">{b.room.roomType.name}</div></td>
-                    <td>{b.room.property.name}</td>
-                    <td className="small">{date(b.startDate)} to {date(b.endDate)}</td>
-                    <td>
+                    <td data-label="Room">{b.room.number}<div className="small muted">{b.room.roomType.name}</div></td>
+                    <td data-label="Property">{b.room.property.name}</td>
+                    <td data-label="Tenancy" className="small">{date(b.startDate)} to {date(b.endDate)}</td>
+                    <td data-label="Status">
                       <StatusBadge value={b.status} />
                       {b.invoice && isOverdue(b.invoice) && <div className="small" style={{ marginTop: 4 }}>overdue since {date(b.invoice.dueOn)}</div>}
                     </td>

@@ -122,11 +122,11 @@ function ApplyForm() {
   return (
     <div className="stack" style={{ ["--gap" as string]: "28px" }}>
       <div className="stack" style={{ ["--gap" as string]: "8px" }}>
-        <h1 style={{ fontSize: 36 }}>Apply for campus accommodation</h1>
+        <h1 style={{ fontSize: "clamp(28px, 5vw, 36px)", lineHeight: 1.15 }}>Apply for campus accommodation</h1>
         <p className="muted">Fill in your student profile, then rank up to 3 residences for the intake.</p>
       </div>
       <ErrorBox error={profile.error} />
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 340px", gap: 32, alignItems: "start" }}>
+      <div className="split" style={{ ["--aside" as string]: "340px", ["--split-gap" as string]: "32px" }}>
         <div className="stack" style={{ ["--gap" as string]: "24px" }}>
           <form className="card stack" onSubmit={submit} key={p?.updatedAt ?? "new"}>
             <div className="row between">
@@ -216,7 +216,7 @@ function ApplyForm() {
           </section>
         </div>
 
-        <aside className="card stack" style={{ position: "sticky", top: 90 }}>
+        <aside className="card stack pin">
           <span className="small muted">1st choice preview</span>
           {pick ? (
             <>

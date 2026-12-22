@@ -21,7 +21,7 @@ export default function AnnouncementsPage() {
     <>
       <div className="row between">
         <h1 className="section-title">Announcements</h1>
-        <div style={{ width: 260 }}>
+        <div className="fixed" style={{ ["--w" as string]: "260px" }}>
           <Select label="Show" name="filter" value={propertyId} onChange={(v) => { setPropertyId(v); setPage(1); }} options={options} empty="All I can see" />
         </div>
       </div>

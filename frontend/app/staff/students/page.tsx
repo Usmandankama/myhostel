@@ -34,7 +34,7 @@ export default function StudentsPage() {
       <div className="row between">
         <h1 className="section-title">Students</h1>
         <div className="row" style={{ ["--gap" as string]: "8px" }}>
-          <input className="input" style={{ width: 240 }} placeholder="Search name, email, matric" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
+          <input className="input fixed" style={{ ["--w" as string]: "240px" }} placeholder="Search name, email, matric" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
           {(["", "false", "true"] as const).map((v) => (
             <button key={v} className="chip" aria-pressed={verified === v} onClick={() => { setVerified(v); setPage(1); }}>
               {v === "" ? "All" : v === "true" ? "Verified" : "Not verified"}
@@ -43,7 +43,7 @@ export default function StudentsPage() {
         </div>
       </div>
       <ErrorBox error={list.error} />
-      <div style={{ display: "grid", gridTemplateColumns: selected ? "minmax(0, 1fr) 360px" : "1fr", gap: 20, alignItems: "start" }}>
+      <div className={selected ? "split drawer-split" : undefined} style={{ ["--aside" as string]: "360px" }}>
         <div className="stack">
           <div className="table-box">
             <table className="t">
@@ -54,11 +54,11 @@ export default function StudentsPage() {
                   return (
                     <tr key={s.id} className={`clickable ${selected === s.id ? "selected" : ""}`} onClick={() => setSelected(s.id)}>
                       <td>{s.name}</td>
-                      <td>{s.email} {!s.emailVerified && <span className="badge warn">unconfirmed</span>}</td>
-                      <td>{p?.matricNumber ?? "—"}</td>
-                      <td>{!p ? <span className="badge">none</span> : p.verified ? <span className="badge ok">verified</span> : <span className="badge warn">to verify</span>}</td>
-                      <td><StatusBadge value={s.status} /></td>
-                      <td>{date(s.joinedAt)}</td>
+                      <td data-label="Email">{s.email} {!s.emailVerified && <span className="badge warn">unconfirmed</span>}</td>
+                      <td data-label="Matric">{p?.matricNumber ?? "—"}</td>
+                      <td data-label="Profile">{!p ? <span className="badge">none</span> : p.verified ? <span className="badge ok">verified</span> : <span className="badge warn">to verify</span>}</td>
+                      <td data-label="Account"><StatusBadge value={s.status} /></td>
+                      <td data-label="Joined">{date(s.joinedAt)}</td>
                     </tr>
                   );
                 })}
@@ -70,7 +70,7 @@ export default function StudentsPage() {
         </div>
 
         {selected && (
-          <aside className="card stack" style={{ position: "sticky", top: 90 }}>
+          <aside className="card stack pin drawer">
             <div className="row between"><strong>Student</strong><button className="btn sm" onClick={() => setSelected(undefined)}>Close</button></div>
             <ErrorBox error={one.error} />
             {one.loading && <Loading />}

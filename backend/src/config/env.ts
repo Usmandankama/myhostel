@@ -28,6 +28,8 @@ export const env = {
   mailFrom: optional("MAIL_FROM", "MyHostel <no-reply@myhostel.local>"),
   /** Where browsers reach this API. Only used for file links when files are kept on disk. */
   publicApiUrl: optional("PUBLIC_API_URL", `http://localhost:${port}`).replace(/\/$/, ""),
+  /** Overpass API server for finding stations, universities and groceries near a property. */
+  overpassUrl: optional("OVERPASS_URL", "https://overpass-api.de/api/interpreter"),
   /** S3-compatible object storage. With no bucket, files are kept on disk in `storageDir`. */
   s3: {
     bucket: process.env.S3_BUCKET || "",

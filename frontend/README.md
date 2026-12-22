@@ -29,6 +29,8 @@ cd frontend
 bun run seed:demo
 ```
 
+Docker does this by itself on every `docker compose up` (the `demo` service); run it by hand only without Docker.
+
 Needs the API running and `bun run db:seed` done. Through the API, as `admin@demo.test`, it adds to Universiti Demo:
 
 | Residence | Type | Where | Blocks | Rooms |
