@@ -10,11 +10,13 @@ import {
   BillingPeriodSchema,
   BlockSchema,
   MediaSchema,
+  NearbyFields,
   OfferedRoomTypeSchema,
   OwnershipTypeSchema,
   PropertySchema,
   toBlock,
   toMedia,
+  toNearby,
   toProperty,
 } from "./schemas";
 
@@ -31,6 +33,7 @@ export const PublicPropertySchema = t.Composite([
 
 export const PublicPropertyDetailSchema = t.Composite([
   PublicPropertySchema,
+  NearbyFields,
   t.Object({
     blocks: t.Array(t.Omit(BlockSchema, ["createdAt", "updatedAt"])),
     roomTypes: t.Array(OfferedRoomTypeSchema),
@@ -134,6 +137,7 @@ export const publicRoutes = new Elysia({ prefix: "/public", tags: ["Public"] })
       return {
         data: {
           ...toPublicProperty(property, own),
+          ...toNearby(property),
           blocks: blocks.map((b) => {
             const { createdAt: _c, updatedAt: _u, ...rest } = toBlock(b, counts.get(b.id) ?? 0);
             return rest;

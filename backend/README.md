@@ -62,8 +62,9 @@ Verify the student (`POST /v1/students/:id/verify`) before approving it.
 
 ```
 src/
-├── index.ts          # starts the server; exports the App type for Eden
+├── index.ts          # starts the server and the jobs; exports the App type for Eden
 ├── app.ts            # the Elysia app, error format, /openapi
+├── jobs.ts           # work that runs by itself every ten minutes: rent invoices, reminders and cancellations
 ├── config/env.ts     # environment variables
 ├── db/               # Sequelize connection, migrations, seeders, CLI
 ├── models/           # Sequelize models and their associations
@@ -73,6 +74,8 @@ src/
     ├── identity/     # milestone 1: auth, me, students, staff, notifications, announcements, audit log
     ├── properties/   # milestone 2: properties, blocks, room types, rooms, head leases, media
     ├── bookings/     # milestone 3: application windows, applications, offers, bookings; rules.ts says who gets which room
+    ├── payments/     # milestone 4: invoices, office payments and rent (rent.ts); service.ts makes every change to money
+    ├── repairs/      # repair requests from students, and the staff updates on them
     └── files/        # POST /v1/uploads, and /storage/* when files are kept on disk
 ```
 
@@ -88,6 +91,10 @@ src/
 - Files: `POST /v1/uploads` issues a key and a signed URL; the browser `PUT`s the file there. A request that refers to
   a file sends the key, checked with `claimUpload()` from `src/lib/uploads.ts`; responses return short-lived `…Url` links
   made with `fileUrl()` from `src/lib/storage.ts`, never the bucket address.
+- 360° tours: a `panorama` is an image twice as wide as it is high. `PUT /v1/media/:id/links` sets the arrows from one
+  to others of the same property, room type or room; public and signed-in property pages return them, with the panoramas
+  of each room type on offer. The website draws them with WebGL, so an S3 bucket's CORS rules must allow `GET` (as well
+  as `PUT`) from `WEB_URL`.
 - Properties, blocks, room types and rooms are never deleted: give them a status instead.
 - A rule that blocks an action returns 409 with a code naming it, such as `ROOM_UNAVAILABLE` or `GENDER_MISMATCH`.
   Each route's `/openapi` description lists the codes it can return.
@@ -103,8 +110,49 @@ src/
    offered. The offer holds a bed for `offerExpiryHours`.
 5. The student accepts, creating a booking in `pending_payment` for the window's tenancy dates, or declines, and the
    admin can offer another room.
-6. The booking becomes `confirmed` when paid (online payments arrive in milestone 4; until then, or for payments at the
-   office, an admin calls `POST /v1/bookings/:id/confirm`). Managers check the student in and out.
+   Accepting also creates an invoice for the window's deposit and reservation fee, as they are at that moment. If both
+   are zero there's no invoice, and the booking is `confirmed` at once.
+6. The student pays at the office and an admin records it with `POST /v1/invoices/:id/payments`, in one or more parts.
+   Paying in full makes the booking `confirmed`. Managers check the student in and out.
+
+The invoice is due `paymentDueDays` after accepting (7 unless the window says otherwise), and an admin can move the date
+with `PATCH /v1/invoices/:id`. The student is reminded by notification and email two days before. If nothing has been
+paid by the end of the due date, the booking is cancelled and the bed is free again. A part-paid booking is never
+cancelled automatically: `GET /v1/invoices?overdue=true` lists it for the office. `src/jobs.ts` runs this inside the API,
+when it starts and every ten minutes.
+
+There's no payment gateway yet. Outside production, `POST /v1/invoices/:id/test-payment` lets a student pretend to pay
+online: it always succeeds, pays everything left with method `test`, and no money moves. In production it returns 409
+`ONLINE_PAYMENT_OFF`.
+
+Payments are never edited or deleted. `POST /v1/payments/:id/void` takes back a mistaken or bounced one, which puts a
+`confirmed` booking back to `pending_payment` with at least three days to pay. Cancelling a booking voids its invoices; their `paidSen` is then the money
+to refund, which the office does outside the app for now.
+
+## Rent
+
+- A booking keeps the room's price from when the student accepted (`rentSen`, `rentPeriod`), so later price changes don't touch it.
+- Once a booking is `confirmed`, each month of its tenancy gets an invoice (`kind: rent`) seven days before the month starts,
+  due on its first day. A part month is charged by the day. Rooms priced by semester or session get one invoice for the
+  whole price, due when the tenancy starts. Nobody gets less than seven days to pay.
+- The student is reminded two days before the due date, and told once when it's late. Late rent never cancels a booking
+  or adds a fee; `GET /v1/invoices?kind=rent&overdue=true` lists it.
+- Checking out stops rent and voids invoices for months that haven't started. Months already started stay owed.
+- `src/jobs.ts` runs `modules/payments/rent.ts` and catches up on anything missed while the API was down. Bookings from
+  before rent existed are billed from the month after the migration ran, never for the past.
+
+## Repairs
+
+- A student who is checked in reports a problem with `POST /v1/repairs`. It belongs to their booking, which says the room.
+  The property's managers are notified, or the university's admins if it has none.
+- Staff answer with `POST /v1/repairs/:id/updates`: a note, a status (`in_progress` or `resolved`), a priority, or any of
+  them together. `postedAs` is who the student sees it's from, such as "Technician". The student is notified of notes and
+  status changes, but not of a priority change alone.
+- A request is `reported`, `in_progress`, `resolved` or `cancelled`. Staff can reopen a resolved one; only the student can
+  cancel, while it's still open. Updates are never edited or deleted.
+- Notifications are in the app only; no email is sent.
+
+## Who fits in a room
 
 A room holds as many students as its room type's capacity. Live bookings (`pending_payment`, `confirmed`,
 `checked_in`) and pending offers that haven't expired each take a bed when their dates overlap. A room can't be

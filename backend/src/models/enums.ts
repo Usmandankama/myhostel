@@ -30,6 +30,10 @@ export type PropertyStatus = (typeof PROPERTY_STATUSES)[number];
 export const OWNERSHIP_TYPES = ["owned", "leased"] as const;
 export type OwnershipType = (typeof OWNERSHIP_TYPES)[number];
 
+/** Kinds of places listed near a property. `metro` is a rapid transit station that names no line. */
+export const NEARBY_KINDS = ["mrt", "lrt", "monorail", "metro", "train", "bus", "university", "grocery"] as const;
+export type NearbyKind = (typeof NEARBY_KINDS)[number];
+
 export const GENDER_RESTRICTIONS = ["male", "female", "mixed"] as const;
 export type GenderRestriction = (typeof GENDER_RESTRICTIONS)[number];
 
@@ -64,3 +68,36 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /** Bookings that hold a bed. */
 export const LIVE_BOOKING_STATUSES = ["pending_payment", "confirmed", "checked_in"] as const satisfies readonly BookingStatus[];
+
+// ---------- Invoices and payments (milestone 4) ----------
+
+export const INVOICE_STATUSES = ["unpaid", "partially_paid", "paid", "void"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+/** `booking` is the deposit and reservation fee that confirm a booking; `rent` covers part of its tenancy. */
+export const INVOICE_KINDS = ["booking", "rent"] as const;
+export type InvoiceKind = (typeof INVOICE_KINDS)[number];
+
+export const INVOICE_ITEM_KINDS = ["deposit", "reservation_fee", "rent"] as const;
+export type InvoiceItemKind = (typeof INVOICE_ITEM_KINDS)[number];
+
+/** Ways of paying at the housing office. */
+/** How the office can be paid. */
+export const OFFICE_PAYMENT_METHODS = ["cash", "bank_transfer", "card", "cheque"] as const;
+/** `test` is a student's pretend online payment, until there's a gateway. */
+export const PAYMENT_METHODS = [...OFFICE_PAYMENT_METHODS, "test"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+// ---------- Repair requests ----------
+
+export const REPAIR_CATEGORIES = ["electrical", "plumbing", "furniture", "appliance", "door_or_window", "internet", "pests", "other"] as const;
+export type RepairCategory = (typeof REPAIR_CATEGORIES)[number];
+
+export const REPAIR_PRIORITIES = ["low", "normal", "urgent"] as const;
+export type RepairPriority = (typeof REPAIR_PRIORITIES)[number];
+
+export const REPAIR_STATUSES = ["reported", "in_progress", "resolved", "cancelled"] as const;
+export type RepairStatus = (typeof REPAIR_STATUSES)[number];
+
+/** Requests the office still has to deal with. */
+export const OPEN_REPAIR_STATUSES = ["reported", "in_progress"] as const satisfies readonly RepairStatus[];

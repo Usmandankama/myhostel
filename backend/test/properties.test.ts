@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { app } from "../src/app";
 import { Property, User } from "../src/models";
 import { call, login, uniId } from "./helpers";
@@ -109,6 +109,73 @@ describe("properties", () => {
     const edited = await call("PATCH", `/v1/properties/${id}`, { token: admin, uni: demo, body: { campus: "North", status: "inactive" } });
     expect(edited.body.data).toMatchObject({ campus: "North", status: "inactive", name: "Kolej Baru" });
     expect((await call("GET", `/v1/properties/${id}`, { token: student, uni: demo })).status).toBe(404);
+  });
+
+  describe("nearby places", () => {
+    const at = (lat: number, lng: number) => ({ center: { lat, lon: lng } });
+    const LAT = 3.172;
+    const LNG = 101.72;
+    const elements = [
+      { ...at(LAT + 0.02, LNG), tags: { railway: "station", name: "Far MRT", network: "MRT Putrajaya Line", station: "subway" } },
+      { ...at(LAT + 0.005, LNG), tags: { railway: "station", name: "Near LRT", station: "light_rail" } },
+      { ...at(LAT + 0.006, LNG), tags: { railway: "station", name: "Near LRT", station: "light_rail" } }, // the same one, mapped twice
+      { ...at(LAT + 0.001, LNG), tags: { railway: "station", name: "Closed", disused: "yes" } },
+      ...[1, 2, 3].map((n) => ({ lat: LAT + n / 1000, lon: LNG, tags: { highway: "bus_stop", name: `Stop ${n}` } })),
+      { ...at(LAT, LNG + 0.01), tags: { amenity: "university", name: "Test University" } },
+      { lat: LAT, lon: LNG + 0.002, tags: { shop: "supermarket", name: "Kedai" } },
+      { lat: LAT, lon: LNG, tags: { shop: "convenience" } }, // no name
+    ];
+    const find = (token: string, id: string) => call("POST", `/v1/properties/${id}/nearby`, { token, uni: demo });
+
+    test("an admin looks them up; everyone sees them, nearest first", async () => {
+      const map = spyOn(globalThis, "fetch").mockImplementation((async () => Response.json({ elements })) as unknown as typeof fetch);
+      try {
+        expect((await find(manager, residensi)).status).toBe(403);
+        expect(map).not.toHaveBeenCalled();
+        const res = await find(admin, residensi);
+        expect(res.status).toBe(200);
+        expect(map).toHaveBeenCalledTimes(1);
+      } finally {
+        map.mockRestore();
+      }
+      const seen = (await call("GET", `/v1/public/properties/${residensi}`)).body.data;
+      expect(seen.nearby.map((n: any) => [n.kind, n.name])).toEqual([
+        ["bus", "Stop 1"],
+        ["bus", "Stop 2"],
+        ["grocery", "Kedai"],
+        ["lrt", "Near LRT"],
+        ["university", "Test University"],
+        ["mrt", "Far MRT"],
+      ]);
+      expect(seen.nearby[0].distanceM).toBeWithin(105, 118); // 0.001° of latitude
+      expect(seen.nearbyUpdatedAt).toBeString();
+    });
+
+    test("a busy map service leaves the stored places alone", async () => {
+      const map = spyOn(globalThis, "fetch").mockImplementation((async () => new Response("full", { status: 502 })) as unknown as typeof fetch);
+      try {
+        const res = await find(admin, residensi);
+        expect(res.status).toBe(503);
+        expect(res.body.error.code).toBe("MAP_SERVICE_BUSY");
+      } finally {
+        map.mockRestore();
+      }
+      const p = (await call("GET", `/v1/properties/${residensi}`, { token: admin, uni: demo })).body.data;
+      expect(p.nearby).toHaveLength(6);
+    });
+
+    test("moving the property clears them; other edits don't", async () => {
+      const patch = (body: object) => call("PATCH", `/v1/properties/${residensi}`, { token: admin, uni: demo, body });
+      expect((await patch({ campus: "Kuala Lumpur", lat: LAT, lng: LNG })).body.data.nearby).toHaveLength(6);
+      expect((await patch({ lat: 3.18 })).body.data).toMatchObject({ nearby: [], nearbyUpdatedAt: null });
+      await patch({ campus: "City campus", lat: LAT });
+    });
+
+    test("needs coordinates", async () => {
+      const res = await find(admin, kolejLama);
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe("NO_COORDINATES");
+    });
   });
 
   test("naming a property manager as manager gives them access", async () => {

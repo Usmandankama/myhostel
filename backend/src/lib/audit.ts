@@ -3,9 +3,10 @@ import type { RequestMeta } from "../middleware/request-meta";
 import { AuditLog, Notification, type University, type User } from "../models";
 
 export interface ActorContext {
-  user: User;
+  /** Null when the system did it by itself, such as a payment deadline passing. */
+  user: User | null;
   university?: University;
-  meta: RequestMeta;
+  meta: Omit<RequestMeta, "requestId"> & { requestId: string | null };
 }
 
 /** Records who changed what. Call it inside the same transaction as the change. */
@@ -17,7 +18,7 @@ export async function audit(
   await AuditLog.create(
     {
       universityId: ctx.university?.id ?? null,
-      actorId: ctx.user.id,
+      actorId: ctx.user?.id ?? null,
       action: entry.action,
       entityType: entry.entityType,
       entityId: entry.entityId ?? null,

@@ -22,7 +22,7 @@ export default function PropertiesPage() {
       <div className="row between">
         <h1 className="section-title">Properties</h1>
         <div className="row" style={{ ["--gap" as string]: "8px" }}>
-          <input className="input" style={{ width: 240 }} placeholder="Search" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
+          <input className="input fixed" style={{ ["--w" as string]: "240px" }} placeholder="Search" onKeyDown={(e) => { if (e.key === "Enter") { setQ(e.currentTarget.value); setPage(1); } }} />
           {s.isAdmin && <button className="btn primary" onClick={() => setCreating(!creating)}>{creating ? "Cancel" : "New property"}</button>}
         </div>
       </div>
@@ -55,10 +55,10 @@ export default function PropertiesPage() {
             {list.data?.data.map((p) => (
               <tr key={p.id} className="clickable" onClick={() => router.push(`/staff/properties/${p.id}`)}>
                 <td><Link href={`/staff/properties/${p.id}`}>{p.name}</Link><div className="small muted">{p.address}</div></td>
-                <td>{p.campus ?? "—"}</td>
-                <td>{p.ownershipType}</td>
-                <td>{(p.manager as { name?: string } | null)?.name ?? "—"}</td>
-                <td><StatusBadge value={p.status} /></td>
+                <td data-label="Campus">{p.campus ?? "—"}</td>
+                <td data-label="Ownership">{p.ownershipType}</td>
+                <td data-label="Manager">{(p.manager as { name?: string } | null)?.name ?? "—"}</td>
+                <td data-label="Status"><StatusBadge value={p.status} /></td>
               </tr>
             ))}
           </tbody>

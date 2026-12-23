@@ -6,6 +6,8 @@
 //   (API running on :4000, after `bun run db:seed` in backend)
 //   cd frontend
 //   bun run seed:demo
+//
+// Docker runs it by itself on every `docker compose up` (the "demo" service in docker-compose.yml).
 
 import { treaty } from "@elysiajs/eden";
 import { join } from "node:path";
@@ -160,11 +162,20 @@ if (!membership) {
 const api = treaty<App>(API_URL, { headers: { authorization: `Bearer ${token}`, "x-university-id": membership.universityId } }).v1;
 log(`Signed in as ${me.data.user.name}, adding demo data to ${membership.name}.`);
 
+/**
+ * Files kept on the API's disk upload through the API, at its public address. Inside Docker that address
+ * (localhost) is this container, so go to the API we're already talking to. S3 links are left alone.
+ */
+function reachable(uploadUrl: string) {
+  const { pathname, search, searchParams } = new URL(uploadUrl);
+  return pathname.startsWith("/storage/") && searchParams.has("sig") ? `${API_URL}${pathname}${search}` : uploadUrl;
+}
+
 async function upload(file: string) {
   const blob = Bun.file(join(PHOTOS, `${file}.jpg`));
   if (!(await blob.exists())) throw new Error(`Missing photo ${file}.jpg in ${PHOTOS}`);
   const grant = (await must("POST /v1/uploads", api.uploads.post({ purpose: "media", fileName: `${file}.jpg`, contentType: "image/jpeg", sizeBytes: blob.size }))).data;
-  const res = await fetch(grant.uploadUrl, { method: grant.method, headers: grant.headers, body: blob });
+  const res = await fetch(reachable(grant.uploadUrl), { method: grant.method, headers: grant.headers, body: blob });
   if (!res.ok) throw new Error(`Uploading ${file}.jpg failed: ${res.status} ${await res.text()}`);
   return grant.key;
 }
@@ -272,6 +283,20 @@ for (const [name, photos] of Object.entries(EXISTING_PHOTOS)) {
   if (detail.media.length > 0) continue;
   await attachPhotos("property", p.id, photos);
   log(`+ ${photos.length} photo(s) for ${name}`);
+}
+
+// ---------- Stations, universities and groceries nearby ----------
+
+// The public map service is sometimes full. That doesn't fail the seed: run it again later, or use
+// "Find nearby places" on the residence's staff page.
+const listed = (await must("GET /v1/properties", api.properties.get({ query: { pageSize: 100 } }))).data;
+for (const p of listed) {
+  if (p.lat === null || p.lng === null) continue;
+  const detail = (await must(`GET ${p.name}`, api.properties({ id: p.id }).get())).data;
+  if (detail.nearbyUpdatedAt) continue;
+  const found = await api.properties({ id: p.id }).nearby.post();
+  log(found.error ? `! no nearby places for ${p.name} yet: ${errorOf(found.error)}` : `+ ${found.data.data.nearby.length} nearby place(s) for ${p.name}`);
+  await Bun.sleep(2000);
 }
 
 log("\nDone. Sign in at http://localhost:3000 (admin@demo.test, manager@demo.test or student@demo.test, password password123).");

@@ -19,6 +19,7 @@ const editable = {
   tenancyStart: DateOnly,
   tenancyEnd: DateOnly,
   offerExpiryHours: t.Integer({ minimum: 1, maximum: 720 }),
+  paymentDueDays: t.Integer({ minimum: 1, maximum: 90 }),
   depositSen: Sen,
   reservationFeeSen: Sen,
 };
@@ -114,13 +115,14 @@ export const windowRoutes = new Elysia({ prefix: "/application-windows", tags: [
         tenancyStart: editable.tenancyStart,
         tenancyEnd: editable.tenancyEnd,
         offerExpiryHours: t.Optional(editable.offerExpiryHours),
+        paymentDueDays: t.Optional(editable.paymentDueDays),
         depositSen: t.Optional(editable.depositSen),
         reservationFeeSen: t.Optional(editable.reservationFeeSen),
       }),
       response: { 201: dataOf(WindowSchema) },
       detail: {
         summary: "Create an application window",
-        description: "Starts as a draft; open it with POST /application-windows/:id/open. Offers expire after 72 hours unless `offerExpiryHours` says otherwise.",
+        description: "Starts as a draft; open it with POST /application-windows/:id/open. Offers expire after 72 hours unless `offerExpiryHours` says otherwise, and invoices are due 7 days after accepting unless `paymentDueDays` does.",
       },
     },
   )
@@ -143,6 +145,7 @@ export const windowRoutes = new Elysia({ prefix: "/application-windows", tags: [
         if (body.tenancyStart !== undefined) values.tenancyStart = body.tenancyStart;
         if (body.tenancyEnd !== undefined) values.tenancyEnd = body.tenancyEnd;
         if (body.offerExpiryHours !== undefined) values.offerExpiryHours = body.offerExpiryHours;
+        if (body.paymentDueDays !== undefined) values.paymentDueDays = body.paymentDueDays;
         if (body.depositSen !== undefined) values.depositSen = body.depositSen;
         if (body.reservationFeeSen !== undefined) values.reservationFeeSen = body.reservationFeeSen;
 
@@ -178,7 +181,7 @@ export const windowRoutes = new Elysia({ prefix: "/application-windows", tags: [
       response: dataOf(WindowSchema),
       detail: {
         summary: "Edit an application window",
-        description: "The tenancy dates can't change once a room has been offered in this window (409 WINDOW_HAS_OFFERS).",
+        description: "The tenancy dates can't change once a room has been offered in this window (409 WINDOW_HAS_OFFERS). A new deposit, fee or `paymentDueDays` applies to offers accepted from then on.",
       },
     },
   )

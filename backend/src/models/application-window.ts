@@ -19,6 +19,8 @@ export class ApplicationWindow extends Model<InferAttributes<ApplicationWindow>,
   declare tenancyEnd: string;
   /** How long a student has to accept an offer. */
   declare offerExpiryHours: CreationOptional<number>;
+  /** How many days a student has to pay after accepting. */
+  declare paymentDueDays: CreationOptional<number>;
   declare depositSen: CreationOptional<number>;
   declare reservationFeeSen: CreationOptional<number>;
   declare status: CreationOptional<WindowStatus>;
@@ -40,6 +42,7 @@ ApplicationWindow.init(
     tenancyStart: { type: DataTypes.DATEONLY, allowNull: false },
     tenancyEnd: { type: DataTypes.DATEONLY, allowNull: false },
     offerExpiryHours: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 72 },
+    paymentDueDays: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 7 },
     depositSen: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     reservationFeeSen: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
     status: { type: DataTypes.TEXT, allowNull: false, defaultValue: "draft" },

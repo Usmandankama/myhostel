@@ -72,11 +72,11 @@ export default function MembersPage() {
               ) : (
                 <tr key={m.id}>
                   <td>{m.name}</td>
-                  <td>{m.email} {m.invitePending && <span className="badge warn">invite pending</span>}</td>
-                  <td>{m.role.replace("_", " ")}</td>
-                  <td className="small">{m.propertyIds.map(propName).join(", ") || "—"}</td>
-                  <td><StatusBadge value={m.status} /></td>
-                  <td>{date(m.createdAt)}</td>
+                  <td data-label="Email">{m.email} {m.invitePending && <span className="badge warn">invite pending</span>}</td>
+                  <td data-label="Role">{m.role.replace("_", " ")}</td>
+                  <td data-label="Properties" className="small">{m.propertyIds.map(propName).join(", ") || "—"}</td>
+                  <td data-label="Status"><StatusBadge value={m.status} /></td>
+                  <td data-label="Since">{date(m.createdAt)}</td>
                   <td className="row" style={{ ["--gap" as string]: "6px" }}>
                     <button className="btn sm" onClick={() => setEditing(m.id)}>Edit</button>
                     {m.invitePending && (

@@ -6,7 +6,10 @@ import { conflict, notFound } from "../../lib/errors";
 import { IdParams, Uuid, dataOf, errorResponses } from "../../lib/http";
 import { ADMIN, STUDENT, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
-import { Application, ApplicationWindow, Booking, Offer, LIVE_BOOKING_STATUSES } from "../../models";
+import { Application, ApplicationWindow, Booking, Offer, RoomType, LIVE_BOOKING_STATUSES } from "../../models";
+import { todayIn } from "../../lib/dates";
+import { firstRentOn } from "../payments/rent";
+import { billBooking } from "../payments/service";
 import { assertRoomCanBeGiven, bookingInclude, expireOffers, lockRoom, offerInclude, studentProfile, tenancyOf } from "./rules";
 import { BookingSchema, OfferSchema, OfferStatusSchema, toBooking, toOffer } from "./schemas";
 
@@ -158,12 +161,14 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
         });
         if (clash) throw conflict("ALREADY_BOOKED", `You already have a booking from ${clash.startDate} to ${clash.endDate}.`);
 
-        await lockRoom(university.id, offer.roomId, transaction);
+        const room = await lockRoom(university.id, offer.roomId, transaction);
+        const roomType = (await RoomType.findByPk(room.roomTypeId, { transaction }))!;
         const profile = await studentProfile(university.id, user.id, transaction);
         // The room may have gone into maintenance since; this offer's own bed doesn't count against it
         await assertRoomCanBeGiven(offer.roomId, profile?.gender ?? null, tenancy, transaction, offer.id);
 
         await offer.update({ status: "accepted", respondedAt: new Date() }, { transaction });
+        const rent = { rentSen: room.priceOverrideSen ?? roomType.basePriceSen, rentPeriod: roomType.billingPeriod };
         const booking = await Booking.create(
           {
             universityId: university.id,
@@ -172,6 +177,8 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
             roomId: offer.roomId,
             startDate: tenancy.start,
             endDate: tenancy.end,
+            ...rent,
+            nextRentOn: firstRentOn(rent, tenancy, todayIn(university.timezone)),
           },
           { transaction },
         );
@@ -191,10 +198,11 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
             action: "booking.created",
             entityType: "booking",
             entityId: booking.id,
-            changes: { roomId: booking.roomId, startDate: booking.startDate, endDate: booking.endDate, status: booking.status },
+            changes: { roomId: booking.roomId, startDate: booking.startDate, endDate: booking.endDate, status: booking.status, ...rent },
           },
           transaction,
         );
+        await billBooking({ user, university, meta }, booking, window, transaction);
         return booking.id;
       });
       const booking = await Booking.findByPk(bookingId, { include: bookingInclude(university.id) });
@@ -208,7 +216,8 @@ export const offerRoutes = new Elysia({ prefix: "/offers", tags: ["Offers"] })
       detail: {
         summary: "Accept an offer",
         description:
-          "Creates a booking in `pending_payment` for the window's tenancy dates. 409 OFFER_EXPIRED, OFFER_NOT_PENDING, ALREADY_BOOKED (another booking overlaps), " +
+          "Creates a booking in `pending_payment` for the window's tenancy dates, with an invoice for the deposit and reservation fee, due after the window's `paymentDueDays`. " +
+          "If both are zero there's no invoice and the booking is `confirmed` at once. The room's price is fixed as the rent, billed once the booking is confirmed. 409 OFFER_EXPIRED, OFFER_NOT_PENDING, ALREADY_BOOKED (another booking overlaps), " +
           "or ROOM_UNAVAILABLE if the room has been taken out of use since it was offered.",
       },
     },

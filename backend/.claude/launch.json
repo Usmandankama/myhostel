@@ -1,0 +1,26 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "../frontend/node_modules/next/dist/bin/next",
+        "dev",
+        "../frontend",
+        "-p",
+        "3200"
+      ],
+      "port": 3200
+    }
+  ]
+}

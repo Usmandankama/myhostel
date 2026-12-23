@@ -64,6 +64,21 @@ export const emails = {
       text: `Hi ${name},\n\nYou've been added to ${universityName} as ${role}. Choose a password to sign in:\n${link}\n\nThis link expires in 7 days.`,
     };
   },
+  paymentReminder: (to: string, name: string, universityName: string, title: string, body: string): Mail => ({
+    to,
+    subject: `${title} to keep your room`,
+    text: `Hi ${name},\n\n${title} at the ${universityName} housing office. ${body}\n\nSee your booking:\n${webLink("/my-stay")}`,
+  }),
+  rent: (to: string, name: string, universityName: string, title: string, body: string): Mail => ({
+    to,
+    subject: title,
+    text: `Hi ${name},\n\n${title}. ${body}\n\nSee your rent at ${universityName}:\n${webLink("/my-stay")}`,
+  }),
+  bookingCancelled: (to: string, name: string, universityName: string, reason: string): Mail => ({
+    to,
+    subject: "Your booking was cancelled",
+    text: `Hi ${name},\n\nYour room booking at ${universityName} was cancelled: ${reason}\n\nIf you still need a room, contact the housing office.\n${webLink("/my-stay")}`,
+  }),
   addedToUniversity: (to: string, name: string, universityName: string, role: string): Mail => ({
     to,
     subject: `You've been added to ${universityName}`,

@@ -8,8 +8,9 @@ import { Client } from "pg";
 process.env.NODE_ENV = "test";
 // Files go to a throwaway folder on disk, never to a real bucket
 process.env.S3_BUCKET = "";
-process.env.STORAGE_DIR = `${import.meta.dir}/../.storage/test`;
 process.env.PUBLIC_API_URL = "http://localhost";
+// Tests stand in for the map service; one that forgets to must fail, not reach the real one
+process.env.OVERPASS_URL = "http://overpass.invalid/";
 const base = process.env.DATABASE_URL;
 if (!base && !process.env.TEST_DATABASE_URL) throw new Error("Set DATABASE_URL or TEST_DATABASE_URL to run the tests.");
 
@@ -18,6 +19,8 @@ if (!process.env.TEST_DATABASE_URL) url.pathname = `${url.pathname.replace(/^\//
 const dbName = url.pathname.replace(/^\//, "");
 if (!dbName.endsWith("_test")) throw new Error(`Refusing to reset "${dbName}": test databases must end in _test.`);
 process.env.DATABASE_URL = url.toString();
+// Named after the database, so runs against different databases don't delete each other's files
+process.env.STORAGE_DIR = `${import.meta.dir}/../.storage/${dbName}`;
 
 // Create the test database if it doesn't exist yet
 const admin = new Client({ connectionString: Object.assign(new URL(url), { pathname: "/postgres" }).toString() });

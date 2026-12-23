@@ -2,7 +2,9 @@ import { Elysia, t } from "elysia";
 import { Op, type Transaction, type WhereOptions } from "sequelize";
 import { sequelize } from "../../db/sequelize";
 import { audit, diff, type ActorContext } from "../../lib/audit";
-import { IdParams, Uuid, dataOf, errorResponses, likePattern, listQuery, pageOf, paginate, parseSort, searchQuery } from "../../lib/http";
+import { badRequest, conflict } from "../../lib/errors";
+import { ErrorSchema, IdParams, Uuid, dataOf, errorResponses, likePattern, listQuery, pageOf, paginate, parseSort, searchQuery } from "../../lib/http";
+import { rateLimit } from "../../lib/rate-limit";
 import { ADMIN, auth } from "../../middleware/auth";
 import { requestMeta } from "../../middleware/request-meta";
 import { Block, Property, User } from "../../models";
@@ -14,8 +16,10 @@ import {
   roomCounts,
   uniqueField,
 } from "./access";
+import { findNearby } from "./nearby";
 import {
   Amenities,
+  NearbyFields,
   OwnershipTypeSchema,
   PropertyDetailSchema,
   PropertySchema,
@@ -23,6 +27,7 @@ import {
   cleanAmenities,
   toBlock,
   toMedia,
+  toNearby,
   toProperty,
 } from "./schemas";
 
@@ -89,6 +94,7 @@ async function detail(property: Property) {
   const own = media.get(property.id) ?? [];
   return {
     ...toProperty(property, own),
+    ...toNearby(property),
     blocks: blocks.map((b) => toBlock(b, counts.get(b.id) ?? 0)),
     roomTypes,
     media: own.map(toMedia),
@@ -222,7 +228,9 @@ export const propertyRoutes = new Elysia({ prefix: "/properties", tags: ["Proper
         if (!Object.keys(changes).length) return property;
 
         const ctx = { user, university, meta };
-        await uniqueField("name", NAME_TAKEN, () => property.update(values, { transaction }));
+        // Nearby places belong to the old spot once the coordinates change
+        const moved = changes.lat || changes.lng ? { nearby: [], nearbyUpdatedAt: null } : {};
+        await uniqueField("name", NAME_TAKEN, () => property.update({ ...values, ...moved }, { transaction }));
         if (changes.managerId && property.managerId) {
           await grantManagerAccess(ctx, university.id, property.managerId, property.id, transaction);
         }
@@ -247,7 +255,46 @@ export const propertyRoutes = new Elysia({ prefix: "/properties", tags: ["Proper
       response: dataOf(PropertyDetailSchema),
       detail: {
         summary: "Edit a property, or make it inactive",
-        description: "Send only the fields to change. `null` clears campus, coordinates or manager.",
+        description:
+          "Send only the fields to change. `null` clears campus, coordinates or manager. Changing the coordinates clears the nearby places.",
+      },
+    },
+  )
+
+  .post(
+    "/:id/nearby",
+    async ({ user, university, meta, params }) => {
+      const before = await findProperty(university.id, params.id);
+      const { lat, lng } = before;
+      if (lat === null || lng === null) throw badRequest("NO_COORDINATES", "Add the property's latitude and longitude first.");
+      rateLimit(`nearby:${university.id}`, 30, 10 * 60_000);
+
+      // Outside the transaction: this can take a while
+      const nearby = await findNearby(lat, lng);
+      const property = await sequelize.transaction(async (transaction) => {
+        const property = await findProperty(university.id, params.id, undefined, transaction);
+        if (property.lat !== lat || property.lng !== lng) {
+          throw conflict("COORDINATES_CHANGED", "Someone changed the coordinates in the meantime. Try again.");
+        }
+        // `silent`: leave updatedAt alone, nobody edited the property itself
+        await property.update({ nearby, nearbyUpdatedAt: new Date() }, { transaction, silent: true });
+        await audit(
+          { user, university, meta },
+          { action: "property.nearby_updated", entityType: "property", entityId: property.id, changes: { places: nearby.length } },
+          transaction,
+        );
+        return property;
+      });
+      return { data: toNearby(property) };
+    },
+    {
+      member: ADMIN,
+      params: IdParams,
+      response: { 200: dataOf(NearbyFields), 503: ErrorSchema },
+      detail: {
+        summary: "Find nearby places",
+        description:
+          "Looks up stations, bus stops, universities and groceries around the property on OpenStreetMap and stores them, replacing the earlier ones. 503 `MAP_SERVICE_BUSY` when the map service doesn't answer; nothing changes then.",
       },
     },
   );

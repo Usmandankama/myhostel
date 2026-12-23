@@ -5,6 +5,7 @@ import {
   Application,
   ApplicationWindow,
   Booking,
+  Invoice,
   Offer,
   Property,
   Room,
@@ -253,6 +254,7 @@ export const offerInclude: Includeable[] = [
 export const bookingInclude = (universityId: string): Includeable[] => [
   studentInclude(universityId),
   { model: Room, as: "room", required: true, include: roomInclude },
+  { model: Invoice, as: "invoice", required: false },
   {
     model: Offer,
     as: "offer",

@@ -1,9 +1,19 @@
 import { DataTypes, Model, type CreationOptional, type ForeignKey, type InferAttributes, type InferCreationAttributes, type NonAttribute } from "sequelize";
 import { sequelize } from "../db/sequelize";
 import type { Block } from "./block";
-import type { OwnershipType, PropertyStatus } from "./enums";
+import type { NearbyKind, OwnershipType, PropertyStatus } from "./enums";
 import type { University } from "./university";
 import type { User } from "./user";
+
+/** Something useful close to a property, from OpenStreetMap. */
+export interface NearbyPlace {
+  kind: NearbyKind;
+  name: string;
+  lat: number;
+  lng: number;
+  /** In a straight line, not by road. */
+  distanceM: number;
+}
 
 /** A hostel or residence. Students only see active ones. */
 export class Property extends Model<InferAttributes<Property>, InferCreationAttributes<Property>> {
@@ -20,6 +30,9 @@ export class Property extends Model<InferAttributes<Property>, InferCreationAttr
   declare amenities: CreationOptional<string[]>;
   declare description: CreationOptional<string>;
   declare status: CreationOptional<PropertyStatus>;
+  /** Nearest first. Belongs to the current coordinates: cleared when they change. */
+  declare nearby: CreationOptional<NearbyPlace[]>;
+  declare nearbyUpdatedAt: CreationOptional<Date | null>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
 
@@ -50,6 +63,8 @@ Property.init(
     amenities: { type: DataTypes.ARRAY(DataTypes.TEXT), allowNull: false, defaultValue: [] },
     description: { type: DataTypes.TEXT, allowNull: false, defaultValue: "" },
     status: { type: DataTypes.TEXT, allowNull: false, defaultValue: "active" },
+    nearby: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    nearbyUpdatedAt: { type: DataTypes.DATE },
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE,
   },

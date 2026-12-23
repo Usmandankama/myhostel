@@ -6,11 +6,16 @@ import { AuditLog } from "./audit-log";
 import { Block } from "./block";
 import { Booking } from "./booking";
 import { HeadLease } from "./head-lease";
+import { Invoice } from "./invoice";
 import { Media } from "./media";
+import { MediaLink } from "./media-link";
 import { Membership } from "./membership";
 import { Notification } from "./notification";
 import { Offer } from "./offer";
+import { Payment } from "./payment";
 import { Property } from "./property";
+import { Repair } from "./repair";
+import { RepairUpdate } from "./repair-update";
 import { Room } from "./room";
 import { RoomType } from "./room-type";
 import { StudentProfile } from "./student-profile";
@@ -61,6 +66,9 @@ Room.belongsTo(University, { foreignKey: "universityId", as: "university" });
 HeadLease.belongsTo(University, { foreignKey: "universityId", as: "university" });
 RoomType.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Media.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Media.hasMany(MediaLink, { foreignKey: "fromMediaId", as: "links" });
+MediaLink.belongsTo(Media, { foreignKey: "fromMediaId", as: "from" });
+MediaLink.belongsTo(Media, { foreignKey: "toMediaId", as: "to" });
 Upload.belongsTo(University, { foreignKey: "universityId", as: "university" });
 
 // ---------- Applications and bookings ----------
@@ -83,6 +91,26 @@ Booking.belongsTo(University, { foreignKey: "universityId", as: "university" });
 Booking.belongsTo(User, { foreignKey: "studentId", as: "student" });
 Booking.belongsTo(Room, { foreignKey: "roomId", as: "room" });
 
+// ---------- Invoices and payments ----------
+
+// Its deposit and fee invoice; rent invoices are found by booking id
+Booking.hasOne(Invoice, { foreignKey: "bookingId", as: "invoice", scope: { kind: "booking" } });
+Invoice.belongsTo(Booking, { foreignKey: "bookingId", as: "booking" });
+Invoice.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Invoice.hasMany(Payment, { foreignKey: "invoiceId", as: "payments" });
+Payment.belongsTo(Invoice, { foreignKey: "invoiceId", as: "invoice" });
+Payment.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Payment.belongsTo(User, { foreignKey: "recordedById", as: "recordedBy" });
+
+// ---------- Repair requests ----------
+
+Repair.belongsTo(Booking, { foreignKey: "bookingId", as: "booking" });
+Repair.belongsTo(University, { foreignKey: "universityId", as: "university" });
+Repair.hasMany(RepairUpdate, { foreignKey: "repairId", as: "updates" });
+RepairUpdate.belongsTo(Repair, { foreignKey: "repairId", as: "repair" });
+RepairUpdate.belongsTo(University, { foreignKey: "universityId", as: "university" });
+RepairUpdate.belongsTo(User, { foreignKey: "authorId", as: "author" });
+
 export {
   Announcement,
   Application,
@@ -91,11 +119,16 @@ export {
   Block,
   Booking,
   HeadLease,
+  Invoice,
   Media,
+  MediaLink,
   Membership,
   Notification,
   Offer,
+  Payment,
   Property,
+  Repair,
+  RepairUpdate,
   Room,
   RoomType,
   StudentProfile,
@@ -106,3 +139,5 @@ export {
 };
 export * from "./enums";
 export type { Preference } from "./application";
+export type { NearbyPlace } from "./property";
+export type { InvoiceItem } from "./invoice";

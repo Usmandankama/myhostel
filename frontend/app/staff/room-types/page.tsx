@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MediaManager } from "@/components/media-manager";
 import { Done, ErrorBox, Field, Loading, Pager, Select } from "@/components/ui";
 import { api, call } from "@/lib/api";
@@ -47,6 +47,9 @@ export default function RoomTypesPage() {
   const create = useAction();
   const edit = useAction();
   const t = one.data?.data;
+  // The form opens below the list, out of sight on a phone
+  const editor = useRef<HTMLFormElement>(null);
+  useEffect(() => { editor.current?.scrollIntoView({ block: "start" }); }, [t?.id]);
 
   return (
     <>
@@ -58,7 +61,7 @@ export default function RoomTypesPage() {
           <tbody>
             {list.data?.data.map((r) => (
               <tr key={r.id} className={`clickable ${selected === r.id ? "selected" : ""}`} onClick={() => setSelected(r.id)}>
-                <td>{r.name}</td><td>{r.capacity}</td><td>{rm(r.basePriceSen)} {perPeriod(r.billingPeriod)}</td><td>{r.roomCount}</td><td className="small">{r.amenities.join(", ")}</td>
+                <td>{r.name}</td><td data-label="Sleeps">{r.capacity}</td><td data-label="Base price">{rm(r.basePriceSen)} {perPeriod(r.billingPeriod)}</td><td data-label="Rooms">{r.roomCount}</td><td data-label="Amenities" className="small">{r.amenities.join(", ")}</td>
               </tr>
             ))}
           </tbody>
@@ -73,6 +76,7 @@ export default function RoomTypesPage() {
           {t && s.isAdmin && (
             <form
               className="card stack"
+              ref={editor}
               key={t.updatedAt}
               onSubmit={(e) => {
                 e.preventDefault();

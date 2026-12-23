@@ -29,6 +29,8 @@ cd frontend
 bun run seed:demo
 ```
 
+Docker does this by itself on every `docker compose up` (the `demo` service); run it by hand only without Docker.
+
 Needs the API running and `bun run db:seed` done. Through the API, as `admin@demo.test`, it adds to Universiti Demo:
 
 | Residence | Type | Where | Blocks | Rooms |
@@ -60,7 +62,10 @@ Photos are from Wikimedia Commons, credited in `demo-assets/CREDITS.md`. Maps ar
 | `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` (also `?invite=1`) | `/auth/*` |
 | `/`, `/search`, `/residences/[id]` | properties, room types |
 | `/apply` | `GET/PUT /v1/me/student-profile`, `PATCH /v1/me`, ID upload (preferences are UI only: no applications API yet) |
-| `/my-stay` | notifications, announcements, `/v1/university`, `PATCH /v1/me` |
+| `/my-stay` | offers, bookings, invoices, repair requests, notifications, announcements, `/v1/university`, `PATCH /v1/me` |
+| `/pay/[id]` | an invoice, and `POST /v1/invoices/:id/test-payment`: a pretend checkout, no real money |
+| `/staff/bookings`, `/staff/invoices` | check-in and check-out, cancelling; invoices, office payments, due dates |
+| `/staff/repairs` | repair requests: filters, updates for the student, status and priority |
 | `/staff/students` | list, detail, verify |
 | `/staff/members` | list, invite, edit role/properties/status, resend invite |
 | `/staff/properties`, `/staff/properties/[id]` | properties CRUD, blocks, head leases (+ document), media |
